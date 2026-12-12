@@ -34,6 +34,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Accept Android SDK Licenses and Install SDK 36.1
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "build-tools;36.0.0" "platforms;android-36" "platforms;android-36.1"
+
       - name: Cache Gradle packages and wrapper
         uses: actions/cache@v4
         with:
@@ -65,7 +70,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Build Release APK (when keystore secrets are configured)
-        if: ${{ github.event.inputs.build_type == 'release' || env.KEYSTORE_BASE64 != '' }}
+        if: ${{ github.event.inputs.build_type == 'release' || secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}

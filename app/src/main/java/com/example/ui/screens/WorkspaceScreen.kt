@@ -224,7 +224,7 @@ fun WorkspaceScreen(
           )
           Spacer(modifier = Modifier.height(8.dp))
           Text(
-            text = String.format("Storage: %.1f GB free / %.1f GB total", telemetry.freeStorageGb, telemetry.totalStorageGb),
+            text = String.format(java.util.Locale.US, "Storage: %.1f GB free / %.1f GB total", telemetry.freeStorageGb, telemetry.totalStorageGb),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

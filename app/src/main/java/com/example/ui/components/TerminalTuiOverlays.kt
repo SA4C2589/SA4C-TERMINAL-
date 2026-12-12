@@ -222,7 +222,7 @@ fun InTerminalHtopOverlay(
         )
         LinearProgressIndicator(progress = { ramPct }, modifier = Modifier.fillMaxWidth().height(6.dp))
         Text(
-          text = String.format("DISK: %.1f GB free / %.1f GB total", telemetry.freeStorageGb, telemetry.totalStorageGb),
+          text = String.format(java.util.Locale.US, "DISK: %.1f GB free / %.1f GB total", telemetry.freeStorageGb, telemetry.totalStorageGb),
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

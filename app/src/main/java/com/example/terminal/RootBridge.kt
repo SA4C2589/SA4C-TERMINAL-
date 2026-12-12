@@ -1,5 +1,6 @@
 package com.example.terminal
 
+import android.os.Build
 import com.example.model.TerminalLineKind
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -18,6 +19,33 @@ object RootBridge {
       "/data/local/bin/su",
     )
 
+  private fun waitForProcess(proc: Process, timeout: Long, unit: TimeUnit): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      return proc.waitFor(timeout, unit)
+    }
+    val deadline = System.currentTimeMillis() + unit.toMillis(timeout)
+    while (System.currentTimeMillis() < deadline) {
+      val exited =
+        try {
+          proc.exitValue()
+          true
+        } catch (_: IllegalThreadStateException) {
+          false
+        }
+      if (exited) return true
+      Thread.sleep(25L)
+    }
+    return false
+  }
+
+  private fun forceStopProcess(proc: Process) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      proc.destroyForcibly()
+    } else {
+      proc.destroy()
+    }
+  }
+
   fun findSuBinary(): String? {
     val direct = suPaths.firstOrNull { path ->
       try {
@@ -30,7 +58,7 @@ object RootBridge {
     if (direct != null) return direct
     return try {
       val proc = ProcessBuilder("/system/bin/sh", "-c", "command -v su").start()
-      proc.waitFor(1500, TimeUnit.MILLISECONDS)
+      waitForProcess(proc, 1500, TimeUnit.MILLISECONDS)
       val out = proc.inputStream.bufferedReader().readText().trim()
       if (proc.exitValue() == 0 && out.isNotBlank()) out else null
     } catch (_: Exception) {
@@ -50,10 +78,10 @@ object RootBridge {
       pb.directory(workDir)
       pb.redirectErrorStream(true)
       val proc = pb.start()
-      val finished = proc.waitFor(12, TimeUnit.SECONDS)
+      val finished = waitForProcess(proc, 12, TimeUnit.SECONDS)
       val out = proc.inputStream.bufferedReader().readLines()
       if (!finished) {
-        proc.destroyForcibly()
+        forceStopProcess(proc)
         false to (out.map { it to TerminalLineKind.OUTPUT } + ("su command timed out after 12s" to TerminalLineKind.WARNING))
       } else {
         val ok = proc.exitValue() == 0

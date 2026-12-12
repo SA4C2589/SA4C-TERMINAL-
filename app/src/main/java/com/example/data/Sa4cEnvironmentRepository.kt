@@ -30,6 +30,7 @@ import java.io.File
 import java.io.InputStreamReader
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -50,9 +51,32 @@ class PersistentShellSession(
   private var process: Process? = null
   private var reader: BufferedReader? = null
 
+  private fun isProcAlive(proc: Process?): Boolean {
+    if (proc == null) return false
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      proc.isAlive
+    } else {
+      try {
+        proc.exitValue()
+        false
+      } catch (_: IllegalThreadStateException) {
+        true
+      }
+    }
+  }
+
+  private fun terminateProc(proc: Process?) {
+    if (proc == null) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      proc.destroyForcibly()
+    } else {
+      proc.destroy()
+    }
+  }
+
   @Synchronized
   private fun ensureStarted(env: OsEnvironmentType) {
-    if (process?.isAlive == true) return
+    if (isProcAlive(process)) return
     val pb = ProcessBuilder("/system/bin/sh")
     pb.directory(homeDir)
     pb.redirectErrorStream(true)
@@ -100,14 +124,14 @@ class PersistentShellSession(
   }
 
   fun sendRawInput(line: String) {
-    process?.takeIf { it.isAlive }?.let {
+    process?.takeIf { isProcAlive(it) }?.let {
       it.outputStream.write("$line\n".toByteArray())
       it.outputStream.flush()
     }
   }
 
   fun interrupt() {
-    process?.destroyForcibly()
+    terminateProc(process)
     process = null
     reader = null
   }
@@ -1593,7 +1617,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
       "  ╚════██║██╔══██║╚════██║██║        OS: ${env.shortName} on Android ${t.androidVersion}" to TerminalLineKind.INFO,
       "  ███████║██║  ██║     ██║╚██████╗   Arch: ${t.cpuArch} (${t.cores} cores) • $rootLabel" to TerminalLineKind.INFO,
       "  ╚══════╝╚═╝  ╚═╝     ╚═╝ ╚═════╝   Memory: ${ramUsed}MB / ${t.totalRamMb}MB" to TerminalLineKind.SUCCESS,
-      String.format("                                     Disk: %.1f GB free / %.1f GB", t.freeStorageGb, t.totalStorageGb) to TerminalLineKind.SUCCESS,
+      String.format(Locale.US, "                                     Disk: %.1f GB free / %.1f GB", t.freeStorageGb, t.totalStorageGb) to TerminalLineKind.SUCCESS,
     )
   }
 
@@ -1604,7 +1628,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
       "  CPU/ABI  : ${t.cpuArch} (${t.cores} cores)" to TerminalLineKind.OUTPUT,
       "  Privilege: ${if (t.isRooted) "ROOTED (su available for sudo/su)" else "Standard Sandbox (unrooted)"}" to TerminalLineKind.OUTPUT,
       "  RAM      : ${t.availRamMb} MB free / ${t.totalRamMb} MB total" to TerminalLineKind.OUTPUT,
-      String.format("  Storage  : %.2f GB free / %.2f GB total", t.freeStorageGb, t.totalStorageGb) to TerminalLineKind.OUTPUT,
+      String.format(Locale.US, "  Storage  : %.2f GB free / %.2f GB total", t.freeStorageGb, t.totalStorageGb) to TerminalLineKind.OUTPUT,
       "  Android  : ${t.androidVersion} (API ${t.apiLevel})" to TerminalLineKind.OUTPUT,
     )
   }
