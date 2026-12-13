@@ -23,6 +23,10 @@ interface ApiBackend {
   fun setupStorage()
 
   fun info(): String
+
+  fun torch(on: Boolean): Boolean = false
+
+  fun share(text: String) {}
 }
 
 /**
@@ -88,6 +92,8 @@ class ApiBridge(private val dir: File, private val backend: ApiBackend, private 
       "wake-unlock" -> { backend.wakeLock(false); "" }
       "storage-setup" -> { backend.setupStorage(); "Requesting storage permission on the phone screen...\n" }
       "info" -> backend.info() + "\n"
+      "torch" -> if (backend.torch(arg.trim() == "on")) "" else "error: no flashlight\n"
+      "share" -> { backend.share(unescape(arg)); "" }
       else -> "error: unknown command '$cmd'\n"
     }
   }

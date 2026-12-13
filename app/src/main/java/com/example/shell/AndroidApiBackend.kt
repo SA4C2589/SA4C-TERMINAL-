@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -118,6 +120,21 @@ class AndroidApiBackend(
     }
 
   override fun wakeLock(on: Boolean) = onWakeLock(on)
+
+  override fun torch(on: Boolean): Boolean =
+    try {
+      val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+      val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+      if (id != null) cm.setTorchMode(id, on)
+      id != null
+    } catch (_: Exception) {
+      false
+    }
+
+  override fun share(text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    onMain(Unit) { ctx.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+  }
 
   override fun setupStorage() = onSetupStorage()
 

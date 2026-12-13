@@ -52,6 +52,14 @@ fun RealPackagesScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text("Packages", style = MaterialTheme.typography.titleLarge)
+    OutlinedButton(
+      onClick = {
+        vm.runInNewTab("sa4c-vm")
+        onOpenShell()
+      }
+    ) {
+      Text("Start VM (systemd + Docker)")
+    }
     if (distro == null && !vm.nativeReady) {
       Text("Install a Linux first.")
       Distro.values().forEach { d ->

@@ -151,7 +151,7 @@ class VncRfbClient {
             output.flush()
           }
 
-          sock.soTimeout = 20000
+          sock.soTimeout = 0
           requestUpdate(output, incremental = false)
 
           while (isActive && !sock.isClosed) {

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
@@ -46,12 +48,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.shell.ShellViewModel
+import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
 import com.example.ui.screens.WorkspaceScreen
 import com.example.ui.theme.Sa4cTerminalTheme
 import com.example.viewmodel.Sa4cViewModel
 
+const val ROUTE_DESKTOP = "desktop"
 const val ROUTE_SHELL = "shell"
 const val ROUTE_PACKAGES = "packages"
 const val ROUTE_WORKSPACE = "workspace"
@@ -76,6 +80,12 @@ private val destinations =
       R.string.nav_packages,
       Icons.Filled.Inventory2,
       Icons.Outlined.Inventory2,
+    ),
+    NavDestination(
+      ROUTE_DESKTOP,
+      R.string.nav_desktop,
+      Icons.Filled.DesktopWindows,
+      Icons.Outlined.DesktopWindows,
     ),
     NavDestination(
       ROUTE_WORKSPACE,
@@ -199,6 +209,9 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel(), shellVm: ShellViewModel = viewModel
               composable(ROUTE_SHELL) { ShellScreen(vm = shellVm) }
               composable(ROUTE_PACKAGES) {
                 RealPackagesScreen(vm = shellVm, onOpenShell = { navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_DESKTOP) {
+                DesktopScreen(vm = shellVm, onOpenShell = { navigateToRoute(ROUTE_SHELL) })
               }
               composable(ROUTE_WORKSPACE) {
                 WorkspaceScreen(

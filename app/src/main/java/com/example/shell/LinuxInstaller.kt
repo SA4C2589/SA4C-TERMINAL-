@@ -42,7 +42,7 @@ class LinuxInstaller(private val context: Context) {
 
   private val SCRIPTS = listOf(
     "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "apk", "pkg", "apt", "apt-get", "sa4c-api",
-    "sa4c-pkg", "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
+    "termux-torch", "termux-share", "sa4c-tasker", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
     "termux-vibrate", "termux-battery-status", "termux-notification", "termux-open", "termux-open-url",
     "termux-wake-lock", "termux-wake-unlock", "termux-setup-storage", "termux-info",
   )

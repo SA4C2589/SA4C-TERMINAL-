@@ -3,10 +3,14 @@ cat <<'EOF'
 SA4C-TERMINAL quick help
   alpine | ubuntu | debian | kali     enter an installed Linux
   pkg install|update|search|...       packages (pkg use <distro> switches apk/apt target)
+  sa4c-vm                             virtual machine with real root, systemd, Docker (needs Debian)
   sa4c-backup <distro> [file]         save a Linux to a .tar.gz      sa4c-restore <distro> <file>
   termux-setup-storage                access phone storage (~/storage, /sdcard inside Linux)
   termux-clipboard-get|set, termux-toast, termux-vibrate, termux-notification,
   termux-battery-status, termux-open <file|url>, termux-wake-lock|unlock
+  termux-torch on|off, termux-share <text>
+  ~/.shortcuts/*                      scripts listed under the RUN key      THEME key: colour themes
+  sa4c-tasker enable                  let Tasker run scripts from ~/.tasker
   ~/.sa4c/boot/*.sh                   scripts run after the phone boots (make them executable)
   inside a Linux: sa4c-desktop        XFCE desktop over VNC (connect a VNC app to 127.0.0.1:5901)
 Android may kill background processes. Tap KEEP in the Shell tab (battery exemption + wake lock).

@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import java.util.Properties
+import com.termux.terminal.TerminalColors
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
@@ -59,6 +61,8 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   var nativeReady by mutableStateOf(false)
   var crashed by mutableStateOf(false)
   var wakeLock by mutableStateOf(false)
+  private val prefs = ctx.getSharedPreferences("sa4c_shell", Context.MODE_PRIVATE)
+  var theme by mutableStateOf(prefs.getString("theme", null))
 
   private val _storageRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
   val storageRequests: SharedFlow<Unit> = _storageRequests
@@ -76,6 +80,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     get() = sessions.getOrNull(activeIndex)
 
   init {
+    loadTheme(theme)
     viewModelScope.launch {
       withContext(Dispatchers.IO) {
         installer.installScripts()
@@ -248,6 +253,40 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   fun changeFont(delta: Int) {
     fontSp = (fontSp + delta).coerceIn(8, 30)
+  }
+
+  // ---- colour themes (Termux:Styling) and shortcuts (Termux:Widget style) ---------------------
+
+  val themes: List<String> by lazy {
+    ctx.assets.list("colors").orEmpty().map { it.removeSuffix(".properties") }.sorted()
+  }
+
+  private fun loadTheme(name: String?) {
+    val props = Properties()
+    try {
+      if (name != null) ctx.assets.open("colors/$name.properties").use { props.load(it) }
+      TerminalColors.COLOR_SCHEME.updateWith(props) // empty = built-in colours
+    } catch (e: Exception) {
+      Log.w(TAG, "Bad colour theme $name", e)
+    }
+  }
+
+  fun selectTheme(name: String?) {
+    loadTheme(name)
+    theme = name
+    prefs.edit().putString("theme", name).apply()
+    sessions.forEach { it.emulator?.mColors?.reset() }
+    activeView?.invalidate()
+  }
+
+  /** Scripts in ~/.shortcuts, like Termux:Widget. */
+  fun shortcuts(): List<String> =
+    File(installer.homeDir, ".shortcuts").listFiles { f -> f.isFile }.orEmpty().map { it.name }.sorted()
+
+  fun runShortcut(name: String) {
+    val quoted = "'" + name.replace("'", "'\\''") + "'"
+    // Executable scripts use their own #! line, others run with sh.
+    runInNewTab("f=\"\$HOME/.shortcuts/\"$quoted; if [ -x \"\$f\" ]; then \"\$f\"; else sh \"\$f\"; fi")
   }
 
   // ---- Linux installer --------------------------------------------------------------------------

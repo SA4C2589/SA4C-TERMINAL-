@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -42,6 +44,19 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".service.FloatingTerminalService"
+            android:exported="false" />
+
+        <!-- Every request is checked against a token the user creates; see RunScriptReceiver. -->
+        <receiver
+            android:name=".shell.RunScriptReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sa4c.terminal.RUN_SCRIPT" />
             </intent-filter>
         </receiver>
 

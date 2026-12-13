@@ -8,6 +8,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import android.view.KeyEvent
+import com.example.service.FloatingTerminalService
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
+import com.termux.terminal.TextStyle
+import com.termux.terminal.TerminalColors
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -126,6 +138,9 @@ private fun TerminalHost(vm: ShellViewModel) {
       vm.activeView = view
       typeface?.let { view.setTypeface(it) }
       view.setTextSize(textPx)
+      // The renderer only paints cells that differ from the theme background, so the view paints it.
+      vm.theme // recompose when the theme changes
+      view.setBackgroundColor(TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND])
       if (view.currentSession !== session) view.attachSession(session)
       view.onScreenUpdated()
       view.requestFocus()
@@ -238,6 +253,16 @@ private val extraKeys =
 
 @Composable
 private fun ExtraKeysRow(vm: ShellViewModel) {
+  val context = LocalContext.current
+  var picker by remember { mutableStateOf<String?>(null) }
+  if (picker == "theme") {
+    PickerDialog("Colour theme", listOf("Default") + vm.themes, "", { picker = null }) {
+      vm.selectTheme(it.takeIf { name -> name != "Default" })
+    }
+  }
+  if (picker == "run") {
+    PickerDialog("Shortcuts", vm.shortcuts(), "Put scripts in ~/.shortcuts to list them here.", { picker = null }, vm::runShortcut)
+  }
   Row(
     modifier = Modifier.fillMaxWidth().background(Color(0xFF111820)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -257,7 +282,43 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
     KeyChip("KEEP") { vm.keepAlive() }
     KeyChip("A−") { vm.changeFont(-1) }
     KeyChip("A+") { vm.changeFont(1) }
+    KeyChip("THEME") { picker = "theme" }
+    KeyChip("RUN") { picker = "run" }
+    KeyChip("FLOAT") {
+      if (Settings.canDrawOverlays(context)) {
+        ContextCompat.startForegroundService(context, Intent(context, FloatingTerminalService::class.java))
+      } else {
+        // The user grants "display over other apps" once, then taps FLOAT again.
+        context.startActivity(
+          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+        )
+      }
+    }
   }
+}
+
+@Composable
+private fun PickerDialog(title: String, items: List<String>, empty: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = {
+      if (items.isEmpty()) Text(empty)
+      else
+        LazyColumn(Modifier.heightIn(max = 400.dp)) {
+          items(items) { item ->
+            Text(
+              item,
+              modifier = Modifier.fillMaxWidth().clickable {
+                onPick(item)
+                onDismiss()
+              }.padding(vertical = 12.dp),
+            )
+          }
+        }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+  )
 }
 
 @Composable
