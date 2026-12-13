@@ -13,7 +13,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.sa4cterminal.k9x4m2"
+    applicationId = "com.sa4c.liton"
     minSdk = 24
     // Targets API 28 on purpose: Android 10+ forbids executing downloaded binaries (proot, Alpine
     // userland) from app storage for apps that target API 29 or newer. Same approach as Termux.
