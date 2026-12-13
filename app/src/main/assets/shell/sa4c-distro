@@ -47,6 +47,15 @@ if [ -r /storage/emulated/0 ]; then
   EXTRA="$EXTRA -b /storage/emulated/0:/sdcard"
 fi
 
+# Termux's proot (bundled in the APK) keeps its loader and libraries next to our helpers.
+if [ -f "$SA4C_PREFIX/libexec/proot/loader" ]; then
+  export PROOT_LOADER="$SA4C_PREFIX/libexec/proot/loader"
+  [ -f "$SA4C_PREFIX/libexec/proot/loader32" ] && export PROOT_LOADER_32="$SA4C_PREFIX/libexec/proot/loader32"
+  export LD_LIBRARY_PATH="$SA4C_PREFIX/lib"
+  unset PROOT_NO_SECCOMP
+  EXTRA="$EXTRA --sysvipc -L"
+fi
+
 if [ $# -eq 0 ]; then
   if [ -x "$ROOTFS/bin/bash" ]; then set -- /bin/bash -l; else set -- /bin/sh -l; fi
 fi

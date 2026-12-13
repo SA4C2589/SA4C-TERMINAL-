@@ -51,7 +51,7 @@ if [ "$DISTRO" = "alpine" ]; then
     upgrade|full-upgrade|dist-upgrade) run upgrade "$@" ;;
     install|add|i)
       [ $# -eq 0 ] && { echo "pkg install: no package given" >&2; exit 1; }
-      "$D" alpine /sbin/apk update >/dev/null 2>&1
+      "$D" alpine /sbin/apk update || echo "pkg: could not refresh the package list (see above)" >&2
       run add "$@" ;;
     remove|uninstall|del|rm|purge|autoremove) run del "$@" ;;
     search|s)                          run search -v "$@" ;;

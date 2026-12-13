@@ -51,6 +51,7 @@ class LinuxInstaller(private val context: Context) {
 
   /** Writes the helper scripts (pkg, apk, apt, alpine, mkshrc). Safe to call on every start. */
   fun installScripts() {
+    installBundledProot()
     binDir.mkdirs()
     apiDir.mkdirs()
     File(prefixDir, "tmp").mkdirs()
@@ -68,6 +69,22 @@ class LinuxInstaller(private val context: Context) {
     context.assets.open("shell/mkshrc").use { src -> rc.outputStream().use { src.copyTo(it) } }
   }
 
+  /** Termux's proot from the APK assets (64-bit ARM). Replaces any older downloaded proot. */
+  private fun installBundledProot(): Boolean {
+    if ("arm64-v8a" !in Build.SUPPORTED_ABIS || "proot" !in context.assets.list("proot").orEmpty()) return false
+    fun copy(asset: String, out: File) {
+      out.parentFile?.mkdirs()
+      out.delete() // a running binary cannot be opened for writing
+      context.assets.open("proot/$asset").use { src -> out.outputStream().use { src.copyTo(it) } }
+      out.setExecutable(true, false)
+    }
+    copy("proot", File(binDir, "proot"))
+    copy("loader", File(prefixDir, "libexec/proot/loader"))
+    if ("loader32" in context.assets.list("proot").orEmpty()) copy("loader32", File(prefixDir, "libexec/proot/loader32"))
+    context.assets.list("proot/lib").orEmpty().forEach { copy("lib/$it", File(prefixDir, "lib/$it")) }
+    return true
+  }
+
   /** Blocking. Call from a background thread. [shouldContinue] lets the caller cancel. */
   fun install(distro: Distro, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
     try {
@@ -82,7 +99,7 @@ class LinuxInstaller(private val context: Context) {
 
       // 1) proot ------------------------------------------------------------------------------
       val proot = File(binDir, "proot")
-      if (!(proot.canExecute() && sha256(proot) == arch.prootSha)) {
+      if (!installBundledProot() && !(proot.canExecute() && sha256(proot) == arch.prootSha)) {
         onState(InstallState.Running("Downloading proot", 0f))
         val tmp = File(prefixDir, "tmp/proot.download")
         download("https://github.com/proot-me/proot/releases/download/v5.3.0/${arch.prootFile}", tmp, shouldContinue) {

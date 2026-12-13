@@ -53,7 +53,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   var activeIndex by mutableIntStateOf(0)
   var ctrlOn by mutableStateOf(false)
   var altOn by mutableStateOf(false)
-  var fontSp by mutableIntStateOf(14)
+  var fontSp by mutableIntStateOf(12)
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
   var installingDistro by mutableStateOf<Distro?>(null)
@@ -298,7 +298,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   /** Opens the distro in a new tab; installs it first when missing. */
   fun openOrInstall(distro: Distro) {
     if (distro in installedDistros) {
-      newSession("exec ${distro.id}")
+      runInNewTab(distro.id) // stays open afterwards, so an error message is not lost
       return
     }
     installLinux(distro)

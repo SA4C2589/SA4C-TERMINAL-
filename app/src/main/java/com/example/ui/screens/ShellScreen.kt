@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -209,7 +208,7 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
         }
       }
     }
-    else -> {
+    vm.installedDistros.isEmpty() -> {
       Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("Real Linux (proot): tap to install or open", style = MaterialTheme.typography.titleSmall)
@@ -230,70 +229,101 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
   }
 }
 
-private data class ExtraKey(val label: String, val keyCode: Int? = null, val text: String? = null)
-
-private val extraKeys =
+// Commands offered by the CMD key. They are typed into the terminal, not run, so they can be edited.
+private val commands =
   listOf(
-    ExtraKey("ESC", KeyEvent.KEYCODE_ESCAPE),
-    ExtraKey("TAB", KeyEvent.KEYCODE_TAB),
-    ExtraKey("←", KeyEvent.KEYCODE_DPAD_LEFT),
-    ExtraKey("↓", KeyEvent.KEYCODE_DPAD_DOWN),
-    ExtraKey("↑", KeyEvent.KEYCODE_DPAD_UP),
-    ExtraKey("→", KeyEvent.KEYCODE_DPAD_RIGHT),
-    ExtraKey("HOME", KeyEvent.KEYCODE_MOVE_HOME),
-    ExtraKey("END", KeyEvent.KEYCODE_MOVE_END),
-    ExtraKey("PGUP", KeyEvent.KEYCODE_PAGE_UP),
-    ExtraKey("PGDN", KeyEvent.KEYCODE_PAGE_DOWN),
-    ExtraKey("-", text = "-"),
-    ExtraKey("/", text = "/"),
-    ExtraKey("|", text = "|"),
-    ExtraKey("~", text = "~"),
-    ExtraKey("_", text = "_"),
-    ExtraKey("$", text = "$"),
+    "sa4c-help",
+    "pkg update",
+    "pkg install python3 git curl",
+    "pkg install nmap",
+    "pkg search ",
+    "pkg use kali",
+    "kali",
+    "alpine",
+    "ubuntu",
+    "apt update && apt install -y metasploit-framework",
+    "exit",
+    "clear",
   )
 
+/** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
 private fun ExtraKeysRow(vm: ShellViewModel) {
   val context = LocalContext.current
   var picker by remember { mutableStateOf<String?>(null) }
-  if (picker == "theme") {
-    PickerDialog("Colour theme", listOf("Default") + vm.themes, "", { picker = null }) {
-      vm.selectTheme(it.takeIf { name -> name != "Default" })
+
+  fun float() {
+    if (Settings.canDrawOverlays(context)) {
+      ContextCompat.startForegroundService(context, Intent(context, FloatingTerminalService::class.java))
+    } else {
+      // The user grants "display over other apps" once, then picks this again.
+      context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
     }
   }
-  if (picker == "run") {
-    PickerDialog("Shortcuts", vm.shortcuts(), "Put scripts in ~/.shortcuts to list them here.", { picker = null }, vm::runShortcut)
+
+  val more: List<Pair<String, () -> Unit>> =
+    listOf(
+      "Paste" to { vm.paste() },
+      "Bigger text" to { vm.changeFont(1) },
+      "Smaller text" to { vm.changeFont(-1) },
+      "Colour theme" to { picker = "theme" },
+      "Run a shortcut" to { picker = "run" },
+      "Floating window" to { float() },
+      "Allow storage access" to { vm.requestStorage() },
+      (if (vm.wakeLock) "Wake lock: turn off" else "Wake lock: turn on") to { vm.setWakeLock(!vm.wakeLock) },
+      "Keep running in background" to { vm.keepAlive() },
+      "Type |" to { vm.sendText("|") },
+      "Type ~" to { vm.sendText("~") },
+      "Type _" to { vm.sendText("_") },
+      "Type \$" to { vm.sendText("\$") },
+      "Page up" to { vm.sendKey(KeyEvent.KEYCODE_PAGE_UP) },
+      "Page down" to { vm.sendKey(KeyEvent.KEYCODE_PAGE_DOWN) },
+    )
+
+  when (picker) {
+    "cmd" -> PickerDialog("Commands", commands, "", { picker = null }) { vm.sendText(it) }
+    "linux" ->
+      PickerDialog("Linux", Distro.values().map { (if (it in vm.installedDistros) "Open " else "Install ") + it.title }, "", { picker = null }) { choice ->
+        Distro.values().firstOrNull { choice.endsWith(it.title) }?.let { vm.openOrInstall(it) }
+      }
+    "more" ->
+      // onPick may open another picker, so dismissing must not reset it.
+      PickerDialog("More", more.map { it.first }, "", { if (picker == "more") picker = null }) { choice ->
+        picker = null
+        more.firstOrNull { it.first == choice }?.second?.invoke()
+      }
+    "theme" ->
+      PickerDialog("Colour theme", listOf("Default") + vm.themes, "", { picker = null }) {
+        vm.selectTheme(it.takeIf { name -> name != "Default" })
+      }
+    "run" -> PickerDialog("Shortcuts", vm.shortcuts(), "Put scripts in ~/.shortcuts to list them here.", { picker = null }, vm::runShortcut)
   }
-  Row(
-    modifier = Modifier.fillMaxWidth().background(Color(0xFF111820)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-    verticalAlignment = Alignment.CenterVertically,
+
+  Column(
+    modifier = Modifier.fillMaxWidth().background(Color(0xFF111820)).padding(horizontal = 4.dp, vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    KeyChip("CTRL", active = vm.ctrlOn) { vm.ctrlOn = !vm.ctrlOn }
-    KeyChip("ALT", active = vm.altOn) { vm.altOn = !vm.altOn }
-    extraKeys.forEach { k ->
-      KeyChip(k.label) {
-        k.keyCode?.let(vm::sendKey)
-        k.text?.let(vm::sendText)
-      }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      val key = Modifier.weight(1f)
+      KeyChip("ESC", key) { vm.sendKey(KeyEvent.KEYCODE_ESCAPE) }
+      KeyChip("TAB", key) { vm.sendKey(KeyEvent.KEYCODE_TAB) }
+      KeyChip("CTRL", key, active = vm.ctrlOn) { vm.ctrlOn = !vm.ctrlOn }
+      KeyChip("ALT", key, active = vm.altOn) { vm.altOn = !vm.altOn }
+      KeyChip("HOME", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_HOME) }
+      KeyChip("↑", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_UP) }
+      KeyChip("END", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_END) }
+      KeyChip("/", key) { vm.sendText("/") }
     }
-    KeyChip("PASTE") { vm.paste() }
-    KeyChip("STOR") { vm.requestStorage() }
-    KeyChip("WAKE", active = vm.wakeLock) { vm.setWakeLock(!vm.wakeLock) }
-    KeyChip("KEEP") { vm.keepAlive() }
-    KeyChip("A−") { vm.changeFont(-1) }
-    KeyChip("A+") { vm.changeFont(1) }
-    KeyChip("THEME") { picker = "theme" }
-    KeyChip("RUN") { picker = "run" }
-    KeyChip("FLOAT") {
-      if (Settings.canDrawOverlays(context)) {
-        ContextCompat.startForegroundService(context, Intent(context, FloatingTerminalService::class.java))
-      } else {
-        // The user grants "display over other apps" once, then taps FLOAT again.
-        context.startActivity(
-          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-        )
-      }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      val key = Modifier.weight(1f)
+      KeyChip("CMD", key) { picker = "cmd" }
+      KeyChip("LINUX", key) { picker = "linux" }
+      KeyChip("-", key) { vm.sendText("-") }
+      KeyChip("←", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_LEFT) }
+      KeyChip("↓", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+      KeyChip("→", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) }
+      KeyChip("PASTE", key) { vm.paste() }
+      KeyChip("MORE", key) { picker = "more" }
     }
   }
 }
@@ -323,14 +353,14 @@ private fun PickerDialog(title: String, items: List<String>, empty: String, onDi
 }
 
 @Composable
-private fun KeyChip(label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun KeyChip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
   Surface(
     color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF1B2530),
     shape = MaterialTheme.shapes.small,
-    modifier = Modifier.widthIn(min = 40.dp).height(36.dp).clickable(onClick = onClick),
+    modifier = modifier.height(36.dp).clickable(onClick = onClick),
   ) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-      Text(label, color = if (active) Color.Black else Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+    Box(contentAlignment = Alignment.Center) {
+      Text(label, color = if (active) Color.Black else Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false)
     }
   }
 }

@@ -1,7 +1,8 @@
 # SA4C-TERMINAL interactive shell setup (sourced by mksh via $ENV).
 case "$-" in *i*) ;; *) return 0 ;; esac
 
-PS1='sa4c:${PWD} \$ '
+# Short prompt: the full app data path wraps over three lines on a phone.
+PS1='$(if [ "$PWD" = "$HOME" ]; then echo "~"; else echo "${PWD##*/}"; fi) $ '
 alias ll='ls -la'
 alias la='ls -A'
 alias ..='cd ..'
