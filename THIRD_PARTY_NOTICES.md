@@ -15,3 +15,7 @@ Colour themes in `app/src/main/assets/colors/` are from
 https://github.com/termux/termux-styling, released under GPLv3 only
 (https://www.gnu.org/licenses/gpl-3.0.html). Distributing an APK that includes them
 is subject to that license.
+
+The APK bundles the `proot` (GPL-2.0, https://github.com/termux/proot), `libtalloc` (GPL-3.0,
+https://talloc.samba.org) and `libandroid-shmem` packages from https://packages.termux.dev,
+downloaded at build time by `.github/fetch-proot.py`.
