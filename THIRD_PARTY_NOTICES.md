@@ -10,3 +10,8 @@ Only these two library modules were used. Termux's GPLv3 app code was not copied
 `proot` v5.3.0 static binaries (GPLv2+) are downloaded at runtime from
 https://github.com/proot-me/proot and verified against pinned SHA-256 checksums.
 Alpine Linux is downloaded at runtime from dl-cdn.alpinelinux.org.
+
+Colour themes in `app/src/main/assets/colors/` are from
+https://github.com/termux/termux-styling, released under GPLv3 only
+(https://www.gnu.org/licenses/gpl-3.0.html). Distributing an APK that includes them
+is subject to that license.
