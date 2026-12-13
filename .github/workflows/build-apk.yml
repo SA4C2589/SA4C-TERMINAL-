@@ -36,6 +36,9 @@ jobs:
           gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
             || echo "::warning::No native bootstrap release yet - run 'Build native Termux packages' first."
 
+      - name: Bundle Termux proot (needed for Linux to work on Android)
+        run: python3 .github/fetch-proot.py
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
