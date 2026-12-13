@@ -1,0 +1,85 @@
+name: Build native Termux packages
+
+# Builds termux-packages for this app's package name and publishes an apt repository in the
+# release "apt-aarch64". Empty "packages" builds the base bootstrap; do that first.
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Extra packages, space separated (e.g. python git openssh). Empty = base bootstrap'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apt-repo
+
+env:
+  APP_ID: com.aistudio.sa4cterminal.k9x4m2
+  TERMUX_PACKAGES_REF: da55d720b5ea673214d613557aec1dcda70fa8f2
+  TAG: apt-aarch64
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Fetch termux-packages
+        run: |
+          git init tp && cd tp
+          git remote add origin https://github.com/termux/termux-packages
+          git fetch --depth 1 origin "$TERMUX_PACKAGES_REF"
+          git checkout FETCH_HEAD
+
+      - name: Point the build at this app and this repository
+        working-directory: tp
+        run: |
+          sed -i "s|^TERMUX_APP__PACKAGE_NAME=\"com.termux\"|TERMUX_APP__PACKAGE_NAME=\"$APP_ID\"|" scripts/properties.sh
+          grep -q "^TERMUX_APP__PACKAGE_NAME=\"$APP_ID\"" scripts/properties.sh
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+          sed -i "s|\"deb https://packages-cf.termux.dev/apt/termux-main/ stable main\"|\"deb [trusted=yes] $URL ./\"|" packages/apt/build.sh
+          grep -qF "$URL" packages/apt/build.sh
+          # upstream passes an unset variable to the second stage
+          sed -i 's|add_termux_bootstrap_second_stage_files "$package_arch"|add_termux_bootstrap_second_stage_files "$TERMUX_ARCH"|' scripts/build-bootstraps.sh
+
+      - name: Free disk space
+        working-directory: tp
+        run: ./scripts/free-space.sh
+
+      - name: Build
+        working-directory: tp
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          if [ -z "$PACKAGES" ]; then
+            ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64
+          else
+            [[ "$PACKAGES" =~ ^[a-z0-9+._\ -]+$ ]] || { echo "Invalid package list"; exit 1; }
+            ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
+          fi
+
+      - name: Publish apt repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir repo && cd repo
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "apt repository (aarch64)" --notes "Built by CI" --latest=false
+          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -q '\.deb$'; then
+            gh release download "$TAG" -p '*.deb'
+          fi
+          mkdir new && cp ../tp/output/*.deb new/
+          for f in new/*.deb; do
+            n=$(basename "$f" | tr ':~' '..')   # GitHub renames these characters in asset names
+            mv "$f" "$n"
+            gh release upload "$TAG" "$n" --clobber
+          done
+          rmdir new
+          dpkg-scanpackages --multiversion . /dev/null > Packages
+          gzip -9kf Packages
+          gh release upload "$TAG" Packages Packages.gz --clobber
+          if [ -f ../tp/bootstrap-aarch64.zip ]; then
+            gh release upload "$TAG" ../tp/bootstrap-aarch64.zip --clobber
+          fi
