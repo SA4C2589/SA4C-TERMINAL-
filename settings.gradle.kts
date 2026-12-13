@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "SA4C-TERMINAL"
 
 include(":app")
+include(":terminal-emulator")
+include(":terminal-view")
