@@ -136,8 +136,9 @@ private fun TerminalHost(vm: ShellViewModel) {
     },
     update = { view ->
       vm.activeView = view
-      typeface?.let { view.setTypeface(it) }
+      // Order matters: setTextSize creates the renderer that setTypeface reads (NPE otherwise).
       view.setTextSize(textPx)
+      typeface?.let { view.setTypeface(it) }
       // The renderer only paints cells that differ from the theme background, so the view paints it.
       vm.theme // recompose when the theme changes
       view.setBackgroundColor(TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND])
