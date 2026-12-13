@@ -94,6 +94,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
           .also { it.start() }
       ready = true
       if (sessions.isEmpty()) newSession()
+      // Like Termux, start with a small base system only; everything else is installed on demand.
+      // Without a bundled native bootstrap that base is Alpine (a few MB, needs internet once).
+      if (!nativeReady && installedDistros.isEmpty()) installLinux(Distro.ALPINE, openWhenDone = true)
     }
   }
 
@@ -201,6 +204,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  @JvmName("updateWakeLock") // the wakeLock property already owns the JVM name setWakeLock
   fun setWakeLock(on: Boolean) {
     wakeLock = on
     syncService()
@@ -300,7 +304,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     installLinux(distro)
   }
 
-  fun installLinux(distro: Distro) {
+  fun installLinux(distro: Distro, openWhenDone: Boolean = false) {
     if (installJob?.isActive == true) return
     installingDistro = distro
     _installState.value = InstallState.Running("Starting", null)
@@ -309,6 +313,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         val job = coroutineContext[Job]
         installer.install(distro, { st -> _installState.value = st }, { job?.isActive != false })
         if (installer.isInstalled(distro) && distro !in installedDistros) installedDistros.add(distro)
+        if (openWhenDone && installer.isInstalled(distro)) withContext(Dispatchers.Main) { openOrInstall(distro) }
       }
   }
 
