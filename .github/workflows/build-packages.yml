@@ -17,7 +17,7 @@ concurrency:
   group: apt-repo
 
 env:
-  APP_ID: com.aistudio.sa4cterminal.k9x4m2
+  APP_ID: com.sa4c.liton
   TERMUX_PACKAGES_REF: da55d720b5ea673214d613557aec1dcda70fa8f2
   TAG: apt-aarch64
 
@@ -60,7 +60,9 @@ jobs:
           set -o pipefail
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           if [ -z "$PACKAGES" ]; then
-            ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu
+            build() { ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu; }
+            # Source mirrors time out now and then; a second pass keeps the packages already built.
+            build || { echo "Retrying once..."; sleep 60; build; }
           else
             [[ "$PACKAGES" =~ ^[a-z0-9+._\ -]+$ ]] || { echo "Invalid package list"; exit 1; }
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
@@ -71,7 +73,10 @@ jobs:
         if: failure()
         run: |
           [ -f build.log ] || exit 0
-          msg=$(tail -n 40 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          # Progress bars use carriage returns, which would cut the annotation after its first line.
+          tr '\r' '\n' < build.log | sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' > clean.log
+          msg=$( { grep -nE 'ERROR|[Ee]rror:|FAILED|Failed to|No such file' clean.log | tail -n 15; echo '--- end of log ---'; tail -n 25 clean.log; } \
+            | cut -c1-250 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=Package build failed::$msg"
 
       - name: Publish apt repository
