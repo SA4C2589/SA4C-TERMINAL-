@@ -91,7 +91,18 @@ jobs:
         run: chmod +x ./gradlew || true
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Annotations can be read on the run page without opening the full log.
+      - name: Show compile errors
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( { grep -E '^e: |error:' build.log | head -n 30; grep -A8 'What went wrong' build.log | head -n 20; } \
+            | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Build errors::$msg"
 
       - name: Build Release APK (when keystore secrets are configured)
         if: ${{ github.event.inputs.build_type == 'release' || env.KEYSTORE_BASE64 != '' }}

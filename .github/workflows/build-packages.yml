@@ -44,21 +44,35 @@ jobs:
           # upstream passes an unset variable to the second stage
           sed -i 's|add_termux_bootstrap_second_stage_files "$package_arch"|add_termux_bootstrap_second_stage_files "$TERMUX_ARCH"|' scripts/build-bootstraps.sh
 
+      # Not termux's scripts/free-space.sh: it deletes containerd's blob store, and then
+      # "docker pull" on current runners fails with "blob not found".
       - name: Free disk space
-        working-directory: tp
-        run: ./scripts/free-space.sh
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/share/swift /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
 
       - name: Build
         working-directory: tp
         env:
           PACKAGES: ${{ inputs.packages }}
         run: |
+          set -o pipefail
+          exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           if [ -z "$PACKAGES" ]; then
             ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu
           else
             [[ "$PACKAGES" =~ ^[a-z0-9+._\ -]+$ ]] || { echo "Invalid package list"; exit 1; }
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
           fi
+
+      # Annotations can be read on the run page without opening the full log.
+      - name: Show why it failed
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$(tail -n 40 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Package build failed::$msg"
 
       - name: Publish apt repository
         env:
