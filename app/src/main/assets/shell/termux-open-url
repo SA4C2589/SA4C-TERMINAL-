@@ -1,2 +1,2 @@
 #!/system/bin/sh
-exec "$PREFIX/bin/termux-open" "$@"
+exec "$SA4C_PREFIX/api/termux-open" "$@"

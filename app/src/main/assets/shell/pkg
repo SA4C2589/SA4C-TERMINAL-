@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # pkg - friendly package manager front-end (Termux-style commands).
 # Works with Alpine (apk), Ubuntu and Kali (apt). Choose with: pkg use <alpine|ubuntu|debian|kali>
-STATE="$PREFIX/etc/pkg-distro"
+STATE="$SA4C_PREFIX/etc/pkg-distro"
 DISTRO="${SA4C_DISTRO:-$(cat "$STATE" 2>/dev/null)}"
 [ -z "$DISTRO" ] && DISTRO=alpine
 
@@ -43,7 +43,7 @@ for a in "$@"; do
 done
 set -- $args
 
-D="$PREFIX/bin/sa4c-distro"
+D="$SA4C_PREFIX/bin/sa4c-distro"
 if [ "$DISTRO" = "alpine" ]; then
   run() { exec "$D" alpine /sbin/apk "$@"; }
   case "$cmd" in

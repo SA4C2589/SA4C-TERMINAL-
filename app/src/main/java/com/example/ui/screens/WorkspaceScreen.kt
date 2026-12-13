@@ -142,8 +142,7 @@ fun WorkspaceScreen(
             IconButton(
               onClick = {
                 onSaveFile()
-                val prefix = if (editingFilePath.endsWith(".py")) "python3" else "sh"
-                onRunScriptInTerminal("$prefix ~/$editingFilePath")
+                onRunScriptInTerminal(runCommand(editingFilePath))
               }
             ) {
               Icon(Icons.Default.PlayArrow, contentDescription = "Run script", tint = PhosphorEmerald)
@@ -438,8 +437,7 @@ fun WorkspaceScreen(
           if (!file.isDirectory && (file.name.endsWith(".sh") || file.name.endsWith(".py"))) {
             IconButton(
               onClick = {
-                val cmd = if (file.name.endsWith(".py")) "python3 ~/${file.relativePath}" else "sh ~/${file.relativePath}"
-                onRunScriptInTerminal(cmd)
+                onRunScriptInTerminal(runCommand(file.relativePath))
               }
             ) {
               Icon(Icons.Default.PlayArrow, contentDescription = "Run script", tint = PhosphorEmerald)
@@ -587,4 +585,11 @@ fun WorkspaceScreen(
       },
     )
   }
+}
+
+/** Shell command that runs a workspace script. Python runs in Alpine, where $HOME is /sa4c-home. */
+private fun runCommand(path: String): String {
+  fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
+  return if (path.endsWith(".py")) "alpine python3 " + quote("/sa4c-home/$path")
+  else "sh \"\$HOME\"/" + quote(path)
 }

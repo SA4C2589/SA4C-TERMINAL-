@@ -1,3 +1,3 @@
 #!/system/bin/sh
 # apt - alias of pkg
-exec "$PREFIX/bin/pkg" "$@"
+exec "$SA4C_PREFIX/bin/pkg" "$@"

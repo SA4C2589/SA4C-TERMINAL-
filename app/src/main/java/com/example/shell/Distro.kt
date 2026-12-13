@@ -15,8 +15,6 @@ data class RootfsSource(
   val sha256: String?,
   val xz: Boolean,
   val stripComponents: Int,
-  /** Optional URL of a `<hash>  <name>` SHA-512 file; verified when it can be fetched. */
-  val sha512Url: String? = null,
 )
 
 object RootfsResolver {
@@ -32,11 +30,15 @@ object RootfsResolver {
     return RootfsSource(baseUrl + name, name, best.groupValues[1].lowercase(), xz = false, stripComponents = 0)
   }
 
-  fun kali(arch: String): RootfsSource {
+  /** Picks the minimal NetHunter rootfs for [arch] out of Kali's SHA256SUMS; null when not listed. */
+  fun kaliFromSums(sums: String, arch: String): RootfsSource? {
     val name = "kali-nethunter-rootfs-minimal-$arch.tar.xz"
-    val url = "https://kali.download/nethunter-images/current/rootfs/$name"
-    return RootfsSource(url, name, null, xz = true, stripComponents = 1, sha512Url = "$url.sha512sum")
+    val re = Regex("""^([0-9a-fA-F]{64})\s+\*?${Regex.escape(name)}$""")
+    val hash = sums.lineSequence().firstNotNullOfOrNull { re.matchEntire(it.trim()) }?.groupValues?.get(1) ?: return null
+    return RootfsSource(KALI_BASE + name, name, hash.lowercase(), xz = true, stripComponents = 1)
   }
+
+  const val KALI_BASE = "https://kali.download/nethunter-images/current/rootfs/"
 
   /** Debian slim rootfs published by the Debian docker-artifacts project (Git LFS), hash from raw. */
   fun debian(arch: String, sha256: String): RootfsSource {

@@ -7,4 +7,4 @@ while [ $# -gt 0 ]; do
     *) text="$text $1"; shift ;;
   esac
 done
-exec "$PREFIX/bin/sa4c-api" notify "$(printf "%s\037%s" "$title" "$text")"
+exec "$SA4C_PREFIX/api/sa4c-api" notify "$(printf "%s\037%s" "$title" "$text")"

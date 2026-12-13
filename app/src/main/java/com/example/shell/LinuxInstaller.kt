@@ -28,8 +28,9 @@ sealed interface InstallState {
 class LinuxInstaller(private val context: Context) {
 
   private val filesDir: File = context.filesDir
-  val prefixDir = File(filesDir, "usr")
+  val prefixDir = File(filesDir, "sa4c") // app helpers; the native Termux prefix is files/usr
   val binDir = File(prefixDir, "bin")
+  private val apiDir = File(prefixDir, "api") // first in PATH: these talk to this app
   val homeDir = File(filesDir, "home")
   fun rootfsDir(d: Distro) = File(filesDir, "distro/${d.id}")
 
@@ -41,7 +42,7 @@ class LinuxInstaller(private val context: Context) {
 
   private val SCRIPTS = listOf(
     "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "apk", "pkg", "apt", "apt-get", "sa4c-api",
-    "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
+    "sa4c-pkg", "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
     "termux-vibrate", "termux-battery-status", "termux-notification", "termux-open", "termux-open-url",
     "termux-wake-lock", "termux-wake-unlock", "termux-setup-storage", "termux-info",
   )
@@ -51,14 +52,16 @@ class LinuxInstaller(private val context: Context) {
   /** Writes the helper scripts (pkg, apk, apt, alpine, mkshrc). Safe to call on every start. */
   fun installScripts() {
     binDir.mkdirs()
+    apiDir.mkdirs()
     File(prefixDir, "tmp").mkdirs()
     File(prefixDir, "var/api").mkdirs()
     File(prefixDir, "etc").mkdirs()
     File(homeDir, ".sa4c/boot").parentFile?.mkdirs()
     homeDir.mkdirs()
     for (name in SCRIPTS) {
-      val out = File(binDir, name)
-      context.assets.open("shell/$name").use { src -> out.outputStream().use { src.copyTo(it) } }
+      val api = name.startsWith("termux-") || name == "sa4c-api"
+      val out = File(if (api) apiDir else binDir, name)
+      context.assets.open("shell/${if (name == "sa4c-pkg") "pkg" else name}").use { src -> out.outputStream().use { src.copyTo(it) } }
       out.setExecutable(true, false)
     }
     val rc = File(homeDir, ".mkshrc")
@@ -108,21 +111,6 @@ class LinuxInstaller(private val context: Context) {
           tarball.delete()
           throw IOException("${distro.title} checksum mismatch - download rejected.")
         }
-        source.sha512Url?.let { hashUrl ->
-          val want =
-            try {
-              RootfsResolver.firstHash(fetchText(hashUrl), 128)
-            } catch (_: Exception) {
-              null
-            }
-          if (want != null) {
-            onState(InstallState.Running("Verifying ${distro.title}", null))
-            if (digest("SHA-512", tarball) != want) {
-              tarball.delete()
-              throw IOException("${distro.title} SHA-512 mismatch - download rejected.")
-            }
-          }
-        }
 
         onState(InstallState.Running("Unpacking ${distro.title} (this can take a few minutes)", null))
         root.deleteRecursively()
@@ -164,9 +152,9 @@ class LinuxInstaller(private val context: Context) {
           ?: throw IOException("Debian checksum not available.")
         RootfsResolver.debian(arch.debian, hash)
       }
-      Distro.KALI -> {
-        if (arch == Arch.X86_64) RootfsResolver.kali("amd64") else RootfsResolver.kali(arch.debian)
-      }
+      Distro.KALI ->
+        RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian)
+          ?: throw IOException("Kali checksum not found - install stopped.")
     }
 
   private fun configureRootfs(distro: Distro, root: File) {

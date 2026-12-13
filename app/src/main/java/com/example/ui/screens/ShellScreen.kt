@@ -187,7 +187,7 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
           Text("Install failed", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
           Text(state.message, style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.installingDistro?.let(vm::installLinux) }) { Text("Retry") }
+            if (vm.installingDistro != null) Button(onClick = { vm.installingDistro?.let(vm::installLinux) }) { Text("Retry") }
             OutlinedButton(onClick = vm::dismissInstallMessage) { Text("Dismiss") }
           }
         }

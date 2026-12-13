@@ -14,7 +14,6 @@ class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
     val home = File(context.filesDir, "home")
-    val prefix = File(context.filesDir, "usr")
     val scripts = File(home, ".sa4c/boot").listFiles { f -> f.isFile && f.canExecute() }?.sortedBy { it.name }
     if (scripts.isNullOrEmpty()) return
     try {
@@ -29,10 +28,7 @@ class BootReceiver : BroadcastReceiver() {
             pb.redirectErrorStream(true)
             pb.redirectOutput(File(home, ".sa4c/boot.log"))
             val env = pb.environment()
-            env["HOME"] = home.absolutePath
-            env["PREFIX"] = prefix.absolutePath
-            env["TMPDIR"] = File(prefix, "tmp").absolutePath
-            env["PATH"] = "${prefix.absolutePath}/bin:/system/bin:/system/xbin"
+            ShellEnv.build(context).forEach { env[it.substringBefore('=')] = it.substringAfter('=') }
             pb.start() // keep running in background; not awaited
           }
         } catch (_: Exception) {

@@ -97,8 +97,10 @@ class ShellCoreTest {
     val u = RootfsResolver.ubuntuFromSums(sums, "https://x/", "arm64")
     assertEquals("ubuntu-base-24.04.3-base-arm64.tar.gz", u!!.fileName)
     assertNull(RootfsResolver.ubuntuFromSums(sums, "https://x/", "armhf"))
-    val k = RootfsResolver.kali("arm64")
-    assertTrue(k.xz && k.stripComponents == 1 && k.sha512Url != null)
+    val name = "kali-nethunter-rootfs-minimal-arm64.tar.xz"
+    val k = RootfsResolver.kaliFromSums("a".repeat(64) + "  " + name + "\n", "arm64")!!
+    assertTrue(k.xz && k.stripComponents == 1 && k.sha256 == "a".repeat(64))
+    assertTrue(RootfsResolver.kaliFromSums("", "arm64") == null)
     assertEquals(h, RootfsResolver.firstHash("$h  file", 64))
     assertTrue(RootfsResolver.debian("arm64", h).url.contains("dist-arm64v8"))
   }

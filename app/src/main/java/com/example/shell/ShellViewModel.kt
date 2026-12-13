@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.util.Log
@@ -55,6 +56,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
   var installingDistro by mutableStateOf<Distro?>(null)
   var ready by mutableStateOf(false)
+  var nativeReady by mutableStateOf(false)
   var crashed by mutableStateOf(false)
   var wakeLock by mutableStateOf(false)
 
@@ -75,7 +77,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   init {
     viewModelScope.launch {
-      withContext(Dispatchers.IO) { installer.installScripts() }
+      withContext(Dispatchers.IO) {
+        installer.installScripts()
+        setUpNative()
+      }
       apiBridge =
         ApiBridge(
             File(installer.prefixDir, "var/api"),
@@ -87,18 +92,49 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  /** First start: unpacks the bundled native bootstrap, if this APK has one for this CPU. */
+  private fun setUpNative() {
+    val files = ShellEnv.filesDir(ctx)
+    if (NativeBootstrap.isInstalled(files)) {
+      nativeReady = true
+      return
+    }
+    if (NativeBootstrap.ABI !in Build.SUPPORTED_ABIS) return
+    if (NativeBootstrap.ASSET !in ctx.assets.list("").orEmpty()) return
+    _installState.value = InstallState.Running("Setting up native packages", null)
+    try {
+      ctx.assets.open(NativeBootstrap.ASSET).use { NativeBootstrap.install(files, it, ShellEnv.build(ctx, native = true)) }
+      nativeReady = true
+      _installState.value = InstallState.Idle
+    } catch (e: Exception) {
+      Log.e(TAG, "Native bootstrap failed", e)
+      _installState.value = InstallState.Failed("Native setup failed: ${e.message}")
+    }
+  }
+
   // ---- sessions ---------------------------------------------------------------------------------
 
   fun newSession(startCommand: String? = null) {
     val home = installer.homeDir.absolutePath
-    val args = if (startCommand == null) arrayOf("sh") else arrayOf("sh", "-c", startCommand)
-    val session =
-      TerminalSession("/system/bin/sh", home, args, buildEnv(), 4000, sessionClient)
+    val shell = if (nativeReady) "${NativeBootstrap.prefix(ShellEnv.filesDir(ctx)).path}/bin/bash" else "/system/bin/sh"
+    val name = shell.substringAfterLast('/')
+    val args =
+      when {
+        startCommand != null -> arrayOf(name, "-c", startCommand)
+        nativeReady -> arrayOf(name, "-l")
+        else -> arrayOf(name)
+      }
+    val session = TerminalSession(shell, home, args, ShellEnv.build(ctx, nativeReady), 4000, sessionClient)
     lastCreate = System.currentTimeMillis()
     crashed = false
     sessions.add(session)
     activeIndex = sessions.lastIndex
     syncService()
+  }
+
+  /** Runs [command] in a new tab and leaves an interactive shell open so the output stays visible. */
+  fun runInNewTab(command: String) {
+    newSession("$command; exec \"\$SHELL\"")
   }
 
   fun closeSession(index: Int) {
@@ -130,27 +166,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     } catch (e: Exception) {
       Log.w(TAG, "Could not update background service", e)
     }
-  }
-
-  private fun buildEnv(): Array<String> {
-    val prefix = installer.prefixDir.absolutePath
-    val home = installer.homeDir.absolutePath
-    val tmp = "$prefix/tmp"
-    val env = ArrayList<String>()
-    env += "HOME=$home"
-    env += "PREFIX=$prefix"
-    env += "TMPDIR=$tmp"
-    env += "PROOT_TMP_DIR=$tmp"
-    env += "PROOT_NO_SECCOMP=1"
-    env += "PATH=$prefix/bin:/system/bin:/system/xbin:/vendor/bin"
-    env += "TERM=xterm-256color"
-    env += "COLORTERM=truecolor"
-    env += "LANG=en_US.UTF-8"
-    env += "SHELL=/system/bin/sh"
-    env += "ENV=$home/.mkshrc"
-    env += "USER=sa4c"
-    for (name in PASSTHROUGH) System.getenv(name)?.let { env += "$name=$it" }
-    return env.toTypedArray()
   }
 
   // ---- extra keys -------------------------------------------------------------------------------
@@ -203,7 +218,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     _storageRequests.tryEmit(Unit)
   }
 
-  /** Called with the result of the storage permission dialog; creates ~/storage/* links. */
+  /** Called with the result of the storage permission dialog; creates links under ~/storage. */
   fun onStorageResult(granted: Boolean) {
     if (!granted) return
     viewModelScope.launch(Dispatchers.IO) {
@@ -377,11 +392,5 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   companion object {
     private const val TAG = "SA4C-Shell"
-    private val PASSTHROUGH =
-      listOf(
-        "ANDROID_ROOT", "ANDROID_DATA", "ANDROID_RUNTIME_ROOT", "ANDROID_ART_ROOT",
-        "ANDROID_I18N_ROOT", "ANDROID_TZDATA_ROOT", "BOOTCLASSPATH", "DEX2OATBOOTCLASSPATH",
-        "EXTERNAL_STORAGE",
-      )
   }
 }

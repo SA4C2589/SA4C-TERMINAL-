@@ -1,2 +1,2 @@
 #!/system/bin/sh
-exec "$PREFIX/bin/sa4c-api" wake-lock
+exec "$SA4C_PREFIX/api/sa4c-api" wake-lock

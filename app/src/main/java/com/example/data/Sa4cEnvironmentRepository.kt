@@ -158,7 +158,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     private val KEY_SAF_TREE_URI = stringPreferencesKey("saf_tree_uri")
   }
 
-  val prefixDir: File = File(context.filesDir, "usr")
+  val prefixDir: File = File(context.filesDir, "sim-usr") // never the native Termux prefix
   val binDir: File = File(prefixDir, "bin")
   val modulesDir: File = File(prefixDir, "lib/sa4c_modules")
   val pkgDbDir: File = File(prefixDir, "var/lib/pkg")

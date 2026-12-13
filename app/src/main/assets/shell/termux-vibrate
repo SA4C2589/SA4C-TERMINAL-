@@ -1,4 +1,4 @@
 #!/system/bin/sh
 ms=300
 [ "$1" = "-d" ] && ms="$2"
-exec "$PREFIX/bin/sa4c-api" vibrate "$ms"
+exec "$SA4C_PREFIX/api/sa4c-api" vibrate "$ms"
