@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: 'Extra packages, space separated (e.g. python git openssh). Empty = base bootstrap'
+        description: 'Extra packages, space separated (e.g. python openjdk-17 tigervnc nethack; x11/root/game/science work too). Empty = base bootstrap'
         required: false
         default: ''
 
@@ -54,7 +54,7 @@ jobs:
           PACKAGES: ${{ inputs.packages }}
         run: |
           if [ -z "$PACKAGES" ]; then
-            ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64
+            ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu
           else
             [[ "$PACKAGES" =~ ^[a-z0-9+._\ -]+$ ]] || { echo "Invalid package list"; exit 1; }
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
