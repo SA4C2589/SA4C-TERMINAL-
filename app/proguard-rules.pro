@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Termux terminal engine uses JNI and reflection-free callbacks; keep it intact.
+-keep class com.termux.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }

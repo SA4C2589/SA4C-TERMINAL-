@@ -1,0 +1,3 @@
+#!/system/bin/sh
+[ $# -eq 0 ] && { echo "usage: termux-open <file-or-url>" >&2; exit 1; }
+exec "$PREFIX/bin/sa4c-api" open "$1"

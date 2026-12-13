@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# kali - enter or run a command inside kali (via proot)
+exec "$PREFIX/bin/sa4c-distro" kali "$@"

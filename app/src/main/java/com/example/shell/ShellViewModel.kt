@@ -1,0 +1,387 @@
+package com.example.shell
+
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
+import android.util.Log
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.service.Sa4cSessionService
+import java.io.File
+import com.termux.terminal.KeyHandler
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
+import com.termux.view.TerminalViewClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Owns the real PTY shell sessions (Termux terminal-emulator engine), the toggle state of the
+ * Ctrl/Alt extra keys and the Linux installer.
+ */
+class ShellViewModel(application: Application) : AndroidViewModel(application) {
+
+  private val ctx: Context = application.applicationContext
+  val installer = LinuxInstaller(ctx)
+
+  val sessions = mutableStateListOf<TerminalSession>()
+  var activeIndex by mutableIntStateOf(0)
+  var ctrlOn by mutableStateOf(false)
+  var altOn by mutableStateOf(false)
+  var fontSp by mutableIntStateOf(14)
+  var titleTick by mutableIntStateOf(0)
+  val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
+  var installingDistro by mutableStateOf<Distro?>(null)
+  var ready by mutableStateOf(false)
+  var crashed by mutableStateOf(false)
+  var wakeLock by mutableStateOf(false)
+
+  private val _storageRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+  val storageRequests: SharedFlow<Unit> = _storageRequests
+  private var apiBridge: ApiBridge? = null
+  private var lastCreate = 0L
+
+  private val _installState = MutableStateFlow<InstallState>(InstallState.Idle)
+  val installState: StateFlow<InstallState> = _installState
+  private var installJob: Job? = null
+
+  /** The TerminalView currently shown (set by the screen). */
+  var activeView: TerminalView? = null
+
+  val activeSession: TerminalSession?
+    get() = sessions.getOrNull(activeIndex)
+
+  init {
+    viewModelScope.launch {
+      withContext(Dispatchers.IO) { installer.installScripts() }
+      apiBridge =
+        ApiBridge(
+            File(installer.prefixDir, "var/api"),
+            AndroidApiBackend(ctx, { on -> viewModelScope.launch { setWakeLock(on) } }, { requestStorage() }),
+          )
+          .also { it.start() }
+      ready = true
+      if (sessions.isEmpty()) newSession()
+    }
+  }
+
+  // ---- sessions ---------------------------------------------------------------------------------
+
+  fun newSession(startCommand: String? = null) {
+    val home = installer.homeDir.absolutePath
+    val args = if (startCommand == null) arrayOf("sh") else arrayOf("sh", "-c", startCommand)
+    val session =
+      TerminalSession("/system/bin/sh", home, args, buildEnv(), 4000, sessionClient)
+    lastCreate = System.currentTimeMillis()
+    crashed = false
+    sessions.add(session)
+    activeIndex = sessions.lastIndex
+    syncService()
+  }
+
+  fun closeSession(index: Int) {
+    val s = sessions.getOrNull(index) ?: return
+    s.finishIfRunning()
+    removeSession(s)
+  }
+
+  fun selectSession(index: Int) {
+    if (index in sessions.indices) activeIndex = index
+  }
+
+  private fun removeSession(s: TerminalSession) {
+    val idx = sessions.indexOf(s)
+    if (idx < 0) return
+    sessions.removeAt(idx)
+    if (sessions.isEmpty()) {
+      // A shell that dies right after start would loop forever; stop and let the user retry.
+      if (System.currentTimeMillis() - lastCreate < 2000) crashed = true else newSession()
+    } else {
+      activeIndex = activeIndex.coerceIn(0, sessions.lastIndex)
+    }
+    syncService()
+  }
+
+  private fun syncService() {
+    try {
+      if (sessions.isEmpty()) Sa4cSessionService.stop(ctx) else Sa4cSessionService.start(ctx, sessions.size, wakeLock)
+    } catch (e: Exception) {
+      Log.w(TAG, "Could not update background service", e)
+    }
+  }
+
+  private fun buildEnv(): Array<String> {
+    val prefix = installer.prefixDir.absolutePath
+    val home = installer.homeDir.absolutePath
+    val tmp = "$prefix/tmp"
+    val env = ArrayList<String>()
+    env += "HOME=$home"
+    env += "PREFIX=$prefix"
+    env += "TMPDIR=$tmp"
+    env += "PROOT_TMP_DIR=$tmp"
+    env += "PROOT_NO_SECCOMP=1"
+    env += "PATH=$prefix/bin:/system/bin:/system/xbin:/vendor/bin"
+    env += "TERM=xterm-256color"
+    env += "COLORTERM=truecolor"
+    env += "LANG=en_US.UTF-8"
+    env += "SHELL=/system/bin/sh"
+    env += "ENV=$home/.mkshrc"
+    env += "USER=sa4c"
+    for (name in PASSTHROUGH) System.getenv(name)?.let { env += "$name=$it" }
+    return env.toTypedArray()
+  }
+
+  // ---- extra keys -------------------------------------------------------------------------------
+
+  private fun consumeMods(): Int {
+    var mod = 0
+    if (ctrlOn) mod = mod or KeyHandler.KEYMOD_CTRL
+    if (altOn) mod = mod or KeyHandler.KEYMOD_ALT
+    ctrlOn = false
+    altOn = false
+    return mod
+  }
+
+  /** Sends a special key (arrows, Esc, Tab, ...) honouring the Ctrl/Alt toggles. */
+  fun sendKey(keyCode: Int) {
+    val v = activeView ?: return
+    v.handleKeyCode(keyCode, consumeMods())
+  }
+
+  /** Sends literal text; Ctrl/Alt toggles apply to the first character. */
+  fun sendText(text: String) {
+    val v = activeView ?: return
+    var i = 0
+    while (i < text.length) {
+      val cp = text.codePointAt(i)
+      v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, false, false)
+      i += Character.charCount(cp)
+    }
+  }
+
+  fun setWakeLock(on: Boolean) {
+    wakeLock = on
+    syncService()
+  }
+
+  /** Wake lock on + ask Android to stop battery-optimising this app (keeps shells alive in background). */
+  fun keepAlive() {
+    setWakeLock(true)
+    try {
+      val i =
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(i)
+    } catch (e: Exception) {
+      Log.w(TAG, "Battery optimisation request failed", e)
+    }
+  }
+
+  fun requestStorage() {
+    _storageRequests.tryEmit(Unit)
+  }
+
+  /** Called with the result of the storage permission dialog; creates ~/storage/* links. */
+  fun onStorageResult(granted: Boolean) {
+    if (!granted) return
+    viewModelScope.launch(Dispatchers.IO) {
+      val dir = File(installer.homeDir, "storage").apply { mkdirs() }
+      val links =
+        mapOf(
+          "shared" to Environment.getExternalStorageDirectory(),
+          "downloads" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+          "dcim" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),
+          "pictures" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+          "music" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+          "movies" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+        )
+      for ((name, target) in links) {
+        try {
+          val link = File(dir, name)
+          link.delete()
+          android.system.Os.symlink(target.absolutePath, link.path)
+        } catch (_: Exception) {}
+      }
+    }
+  }
+
+  fun paste() {
+    sessionClient.onPasteTextFromClipboard(activeSession)
+  }
+
+  fun changeFont(delta: Int) {
+    fontSp = (fontSp + delta).coerceIn(8, 30)
+  }
+
+  // ---- Linux installer --------------------------------------------------------------------------
+
+  /** Opens the distro in a new tab; installs it first when missing. */
+  fun openOrInstall(distro: Distro) {
+    if (distro in installedDistros) {
+      newSession("exec ${distro.id}")
+      return
+    }
+    installLinux(distro)
+  }
+
+  fun installLinux(distro: Distro) {
+    if (installJob?.isActive == true) return
+    installingDistro = distro
+    _installState.value = InstallState.Running("Starting", null)
+    installJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        val job = coroutineContext[Job]
+        installer.install(distro, { st -> _installState.value = st }, { job?.isActive != false })
+        if (installer.isInstalled(distro) && distro !in installedDistros) installedDistros.add(distro)
+      }
+  }
+
+  fun cancelInstall() {
+    installJob?.cancel()
+    _installState.value = InstallState.Idle
+  }
+
+  fun dismissInstallMessage() {
+    if (_installState.value !is InstallState.Running) _installState.value = InstallState.Idle
+  }
+
+  override fun onCleared() {
+    installJob?.cancel()
+    apiBridge?.stop()
+    sessions.toList().forEach { it.finishIfRunning() }
+    try {
+      Sa4cSessionService.stop(ctx)
+    } catch (_: Exception) {}
+    super.onCleared()
+  }
+
+  // ---- clients ----------------------------------------------------------------------------------
+
+  val sessionClient =
+    object : TerminalSessionClient {
+      override fun onTextChanged(changedSession: TerminalSession) {
+        val v = activeView
+        if (v != null && v.currentSession === changedSession) v.onScreenUpdated()
+      }
+
+      override fun onTitleChanged(changedSession: TerminalSession) {
+        titleTick++
+      }
+
+      override fun onSessionFinished(finishedSession: TerminalSession) {
+        removeSession(finishedSession)
+      }
+
+      override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
+        if (text.isNullOrEmpty()) return
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("SA4C", text))
+      }
+
+      override fun onPasteTextFromClipboard(session: TerminalSession?) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
+        if (!text.isNullOrEmpty()) (session ?: activeSession)?.emulator?.paste(text)
+      }
+
+      override fun onBell(session: TerminalSession) {
+        activeView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      }
+
+      override fun onColorsChanged(session: TerminalSession) {
+        activeView?.onScreenUpdated()
+      }
+
+      override fun onTerminalCursorStateChange(state: Boolean) {
+        activeView?.invalidate()
+      }
+
+      override fun setTerminalShellPid(session: TerminalSession, pid: Int) {}
+
+      override fun getTerminalCursorStyle(): Int? = TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
+
+      override fun logError(tag: String?, message: String?) { Log.e(tag ?: TAG, message ?: "") }
+      override fun logWarn(tag: String?, message: String?) { Log.w(tag ?: TAG, message ?: "") }
+      override fun logInfo(tag: String?, message: String?) { Log.i(tag ?: TAG, message ?: "") }
+      override fun logDebug(tag: String?, message: String?) {}
+      override fun logVerbose(tag: String?, message: String?) {}
+      override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) { Log.e(tag ?: TAG, message ?: "", e) }
+      override fun logStackTrace(tag: String?, e: Exception?) { Log.e(tag ?: TAG, "", e) }
+      override fun hasLogLevelDebug(): Boolean = false
+      override fun hasLogLevelVerbose(): Boolean = false
+    }
+
+  val viewClient =
+    object : TerminalViewClient {
+      override fun onScale(scale: Float): Float {
+        if (scale < 0.9f || scale > 1.1f) {
+          changeFont(if (scale > 1f) 1 else -1)
+          return 1.0f
+        }
+        return scale
+      }
+
+      override fun onSingleTapUp(e: MotionEvent) {
+        val v = activeView ?: return
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
+      }
+
+      override fun shouldBackButtonBeMappedToEscape(): Boolean = false
+      override fun shouldEnforceCharBasedInput(): Boolean = false
+      override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
+      override fun isTerminalViewSelected(): Boolean = true
+      override fun copyModeChanged(copyMode: Boolean) {}
+      override fun onKeyDown(keyCode: Int, e: KeyEvent?, session: TerminalSession?): Boolean = false
+      override fun onKeyUp(keyCode: Int, e: KeyEvent?): Boolean = false
+      override fun onLongPress(event: MotionEvent?): Boolean = false
+
+      override fun readControlKey(): Boolean = ctrlOn.also { if (it) ctrlOn = false }
+      override fun readAltKey(): Boolean = altOn.also { if (it) altOn = false }
+      override fun readShiftKey(): Boolean = false
+      override fun readFnKey(): Boolean = false
+
+      override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean = false
+      override fun onEmulatorSet() {}
+
+      override fun logError(tag: String?, message: String?) { Log.e(tag ?: TAG, message ?: "") }
+      override fun logWarn(tag: String?, message: String?) { Log.w(tag ?: TAG, message ?: "") }
+      override fun logInfo(tag: String?, message: String?) { Log.i(tag ?: TAG, message ?: "") }
+      override fun logDebug(tag: String?, message: String?) {}
+      override fun logVerbose(tag: String?, message: String?) {}
+      override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) { Log.e(tag ?: TAG, message ?: "", e) }
+      override fun logStackTrace(tag: String?, e: Exception?) { Log.e(tag ?: TAG, "", e) }
+    }
+
+  companion object {
+    private const val TAG = "SA4C-Shell"
+    private val PASSTHROUGH =
+      listOf(
+        "ANDROID_ROOT", "ANDROID_DATA", "ANDROID_RUNTIME_ROOT", "ANDROID_ART_ROOT",
+        "ANDROID_I18N_ROOT", "ANDROID_TZDATA_ROOT", "BOOTCLASSPATH", "DEX2OATBOOTCLASSPATH",
+        "EXTERNAL_STORAGE",
+      )
+  }
+}

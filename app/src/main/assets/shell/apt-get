@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# apt-get - alias of pkg
+exec "$PREFIX/bin/pkg" "$@"

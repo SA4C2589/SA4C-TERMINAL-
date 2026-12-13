@@ -1368,15 +1368,14 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     return when (sub) {
       "update", "sync" ->
         listOf(
-          "[${manager.cliCommand}] Synchronizing package index (${manager.ecosystem})..." to TerminalLineKind.INFO,
-          "Hit:1 https://repo.sa4c-terminal.dev/stable main InRelease" to TerminalLineKind.OUTPUT,
-          "All ${Sa4cCatalog.packages.count { it.manager == manager }} packages in ${manager.displayName} ready." to TerminalLineKind.SUCCESS,
+          "[${manager.cliCommand}] Console catalog: ${Sa4cCatalog.packages.count { it.manager == manager }} built-in entries for ${manager.displayName} (offline list)." to TerminalLineKind.INFO,
+          "Real packages: open the Shell tab and run 'pkg update' / 'pkg install <name>'." to TerminalLineKind.SUCCESS,
         )
       "upgrade" -> {
         val count = Sa4cCatalog.packages.count { it.manager == manager && it.id in installedIds }
         listOf(
-          "[${manager.cliCommand}] Checking $count installed packages..." to TerminalLineKind.INFO,
-          "All installed ${manager.displayName} packages are up to date." to TerminalLineKind.SUCCESS,
+          "[${manager.cliCommand}] $count catalog entries are enabled in the Console sandbox." to TerminalLineKind.INFO,
+          "The catalog has no remote versions. For real upgrades use the Shell tab: pkg upgrade." to TerminalLineKind.WARNING,
         )
       }
       "list", "list-installed", "freeze" -> {
@@ -1452,9 +1451,8 @@ class Sa4cEnvironmentRepository(private val context: Context) {
         }
         setPackageInstalled(match.id, true)
         listOf(
-          "Resolving ${match.name} (${match.version}) via ${match.manager.displayName}..." to TerminalLineKind.INFO,
-          "Unpacking ${match.sizeLabel} -> \$PREFIX/bin/${match.binaryName}" to TerminalLineKind.OUTPUT,
-          "Setting up ${match.name} (${match.version}) ... done." to TerminalLineKind.SUCCESS,
+          "Enabled ${match.name} (${match.version}) in the Console sandbox catalog." to TerminalLineKind.INFO,
+          "This is a catalog entry, not a downloaded binary. For the real package open the Shell tab and run: pkg install ${match.binaryName}" to TerminalLineKind.WARNING,
         )
       }
       "uninstall", "remove", "rm", "-r" -> {

@@ -1,0 +1,287 @@
+package com.example.shell
+
+import android.content.Context
+import android.os.Build
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/** Progress of the Linux (Alpine + proot) installation. */
+sealed interface InstallState {
+  data object Idle : InstallState
+
+  data class Running(val step: String, val fraction: Float?) : InstallState
+
+  data object Done : InstallState
+
+  data class Failed(val message: String) : InstallState
+}
+
+/**
+ * Installs a real Linux userland: a static `proot` binary (checksum-pinned) and the Alpine Linux
+ * mini root filesystem (checksum from Alpine's release index). After that `pkg`/`apk` use Alpine's
+ * own package manager against the full Alpine repositories.
+ */
+class LinuxInstaller(private val context: Context) {
+
+  private val filesDir: File = context.filesDir
+  val prefixDir = File(filesDir, "usr")
+  val binDir = File(prefixDir, "bin")
+  val homeDir = File(filesDir, "home")
+  fun rootfsDir(d: Distro) = File(filesDir, "distro/${d.id}")
+
+  private enum class Arch(val abi: String, val prootFile: String, val prootSha: String, val alpine: String, val debian: String) {
+    AARCH64("arm64-v8a", "proot-v5.3.0-aarch64-static", "fa10b1a7818c2f5b1dcb5834450570c368c9ecf66d31521509621b95c4538a45", "aarch64", "arm64"),
+    ARM("armeabi-v7a", "proot-v5.3.0-arm-static", "bf186a37c7a19621e5bf3cfdf6bce54bfa2e220f91eb7196318e699ac174cc69", "armv7", "armhf"),
+    X86_64("x86_64", "proot-v5.3.0-x86_64-static", "d1eb20cb201e6df08d707023efb000623ff7c10d6574839d7bb42d0adba6b4da", "x86_64", "amd64"),
+  }
+
+  private val SCRIPTS = listOf(
+    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "apk", "pkg", "apt", "apt-get", "sa4c-api",
+    "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
+    "termux-vibrate", "termux-battery-status", "termux-notification", "termux-open", "termux-open-url",
+    "termux-wake-lock", "termux-wake-unlock", "termux-setup-storage", "termux-info",
+  )
+
+  fun isInstalled(d: Distro): Boolean = File(binDir, "proot").canExecute() && File(rootfsDir(d), ".sa4c-installed").exists()
+
+  /** Writes the helper scripts (pkg, apk, apt, alpine, mkshrc). Safe to call on every start. */
+  fun installScripts() {
+    binDir.mkdirs()
+    File(prefixDir, "tmp").mkdirs()
+    File(prefixDir, "var/api").mkdirs()
+    File(prefixDir, "etc").mkdirs()
+    File(homeDir, ".sa4c/boot").parentFile?.mkdirs()
+    homeDir.mkdirs()
+    for (name in SCRIPTS) {
+      val out = File(binDir, name)
+      context.assets.open("shell/$name").use { src -> out.outputStream().use { src.copyTo(it) } }
+      out.setExecutable(true, false)
+    }
+    val rc = File(homeDir, ".mkshrc")
+    context.assets.open("shell/mkshrc").use { src -> rc.outputStream().use { src.copyTo(it) } }
+  }
+
+  /** Blocking. Call from a background thread. [shouldContinue] lets the caller cancel. */
+  fun install(distro: Distro, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
+    try {
+      val arch =
+        Arch.values().firstOrNull { a -> Build.SUPPORTED_ABIS.any { it == a.abi } }
+          ?: throw IOException("Unsupported CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
+      if (filesDir.usableSpace < distro.minFreeMb * 1024 * 1024) {
+        throw IOException("Not enough free storage (need about ${distro.minFreeMb} MB).")
+      }
+
+      installScripts()
+
+      // 1) proot ------------------------------------------------------------------------------
+      val proot = File(binDir, "proot")
+      if (!(proot.canExecute() && sha256(proot) == arch.prootSha)) {
+        onState(InstallState.Running("Downloading proot", 0f))
+        val tmp = File(prefixDir, "tmp/proot.download")
+        download("https://github.com/proot-me/proot/releases/download/v5.3.0/${arch.prootFile}", tmp, shouldContinue) {
+          onState(InstallState.Running("Downloading proot", it))
+        }
+        if (sha256(tmp) != arch.prootSha) {
+          tmp.delete()
+          throw IOException("proot checksum mismatch - download rejected.")
+        }
+        proot.delete()
+        if (!tmp.renameTo(proot)) throw IOException("Could not place proot binary.")
+        proot.setExecutable(true, false)
+      }
+
+      // 2) root filesystem ----------------------------------------------------------------------
+      val root = rootfsDir(distro)
+      if (!File(root, ".sa4c-installed").exists()) {
+        onState(InstallState.Running("Finding latest ${distro.title} release", null))
+        val source = resolveSource(distro, arch)
+
+        val tarball = File(context.cacheDir, source.fileName)
+        onState(InstallState.Running("Downloading ${distro.title}", 0f))
+        download(source.url, tarball, shouldContinue) { onState(InstallState.Running("Downloading ${distro.title}", it)) }
+        val expected = source.sha256
+        if (expected != null && sha256(tarball) != expected) {
+          tarball.delete()
+          throw IOException("${distro.title} checksum mismatch - download rejected.")
+        }
+        source.sha512Url?.let { hashUrl ->
+          val want =
+            try {
+              RootfsResolver.firstHash(fetchText(hashUrl), 128)
+            } catch (_: Exception) {
+              null
+            }
+          if (want != null) {
+            onState(InstallState.Running("Verifying ${distro.title}", null))
+            if (digest("SHA-512", tarball) != want) {
+              tarball.delete()
+              throw IOException("${distro.title} SHA-512 mismatch - download rejected.")
+            }
+          }
+        }
+
+        onState(InstallState.Running("Unpacking ${distro.title} (this can take a few minutes)", null))
+        root.deleteRecursively()
+        val decompress: (java.io.InputStream) -> java.io.InputStream =
+          if (source.xz) { { org.tukaani.xz.XZInputStream(it) } } else { { java.util.zip.GZIPInputStream(it, 64 * 1024) } }
+        tarball.inputStream().use { TarGz.extract(it, root, AndroidFs, source.stripComponents, decompress, shouldContinue) }
+        tarball.delete()
+        if (!shouldContinue()) {
+          root.deleteRecursively()
+          throw IOException("Cancelled.")
+        }
+        configureRootfs(distro, root)
+        File(root, ".sa4c-installed").writeText("ok\n")
+      }
+      onState(InstallState.Done)
+    } catch (e: Exception) {
+      onState(InstallState.Failed(e.message ?: e.javaClass.simpleName))
+    } catch (e: OutOfMemoryError) {
+      onState(InstallState.Failed("Out of memory while unpacking. Close other apps and retry."))
+    }
+  }
+
+  private fun resolveSource(distro: Distro, arch: Arch): RootfsSource =
+    when (distro) {
+      Distro.ALPINE -> {
+        val base = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/${arch.alpine}/"
+        val release =
+          ReleaseIndex.findMiniRootfs(fetchText(base + "latest-releases.yaml"))
+            ?: throw IOException("Alpine release index not understood.")
+        RootfsSource(base + release.fileName, release.fileName, release.sha256, xz = false, stripComponents = 0)
+      }
+      Distro.UBUNTU -> {
+        val base = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/"
+        RootfsResolver.ubuntuFromSums(fetchText(base + "SHA256SUMS"), base, arch.debian)
+          ?: throw IOException("No Ubuntu base image found for ${arch.debian}.")
+      }
+      Distro.DEBIAN -> {
+        val hash = RootfsResolver.firstHash(fetchText(RootfsResolver.debianHashUrl(arch.debian)), 64)
+          ?: throw IOException("Debian checksum not available.")
+        RootfsResolver.debian(arch.debian, hash)
+      }
+      Distro.KALI -> {
+        if (arch == Arch.X86_64) RootfsResolver.kali("amd64") else RootfsResolver.kali(arch.debian)
+      }
+    }
+
+  private fun configureRootfs(distro: Distro, root: File) {
+    fun write(rel: String, text: String) {
+      val f = File(root, rel)
+      f.parentFile?.mkdirs()
+      f.delete() // may be a dangling symlink (resolv.conf -> /run/...)
+      f.writeText(text)
+    }
+    write("etc/resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+    write("etc/hosts", "127.0.0.1 localhost\n::1 localhost\n")
+    File(root, "root").mkdirs()
+    File(root, "sa4c-home").mkdirs()
+    File(root, "tmp").mkdirs()
+    try {
+      val dst = File(root, "usr/local/bin/sa4c-desktop")
+      dst.parentFile?.mkdirs()
+      dst.delete()
+      context.assets.open("shell/sa4c-desktop").use { src -> dst.outputStream().use { src.copyTo(it) } }
+      dst.setExecutable(true, false)
+    } catch (_: Exception) {
+      // optional helper
+    }
+    if (distro != Distro.ALPINE) {
+      // apt drops privileges to the _apt user, which proot cannot emulate; run it as root instead.
+      write("etc/apt/apt.conf.d/99-sa4c-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
+    }
+  }
+
+  private fun fetchText(url: String): String {
+    val c = open(url)
+    return try {
+      c.inputStream.bufferedReader().readText()
+    } finally {
+      c.disconnect()
+    }
+  }
+
+  private fun open(url: String): HttpURLConnection {
+    val c = URL(url).openConnection() as HttpURLConnection
+    c.connectTimeout = 15_000
+    c.readTimeout = 30_000
+    c.instanceFollowRedirects = true
+    c.setRequestProperty("User-Agent", "SA4C-TERMINAL")
+    if (c.responseCode !in 200..299) {
+      val code = c.responseCode
+      c.disconnect()
+      throw IOException("HTTP $code for $url")
+    }
+    return c
+  }
+
+  private fun download(url: String, dest: File, shouldContinue: () -> Boolean, onProgress: (Float?) -> Unit) {
+    dest.parentFile?.mkdirs()
+    val c = open(url)
+    try {
+      val total = c.contentLengthLong
+      var done = 0L
+      var lastReport = 0L
+      c.inputStream.use { input ->
+        FileOutputStream(dest).use { out ->
+          val buf = ByteArray(64 * 1024)
+          while (true) {
+            if (!shouldContinue()) throw IOException("Cancelled.")
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            done += n
+            if (done - lastReport > 128 * 1024) {
+              lastReport = done
+              onProgress(if (total > 0) done.toFloat() / total else null)
+            }
+          }
+        }
+      }
+      onProgress(1f)
+    } finally {
+      c.disconnect()
+    }
+  }
+
+  private fun sha256(f: File): String = digest("SHA-256", f)
+
+  private fun digest(algorithm: String, f: File): String {
+    val md = MessageDigest.getInstance(algorithm)
+    f.inputStream().use { input ->
+      val buf = ByteArray(64 * 1024)
+      while (true) {
+        val n = input.read(buf)
+        if (n < 0) break
+        md.update(buf, 0, n)
+      }
+    }
+    return md.digest().joinToString("") { "%02x".format(it) }
+  }
+}
+
+/** FsOps backed by android.system.Os (available since API 21). */
+object AndroidFs : FsOps {
+  override fun symlink(target: String, link: File) {
+    android.system.Os.symlink(target, link.path)
+  }
+
+  override fun chmod(file: File, mode: Int) {
+    try {
+      android.system.Os.chmod(file.path, mode and 0xFFF)
+    } catch (_: Exception) {
+      // best effort
+    }
+  }
+
+  override fun readlink(file: File): String? =
+    try {
+      android.system.Os.readlink(file.path)
+    } catch (_: Exception) {
+      null
+    }
+}

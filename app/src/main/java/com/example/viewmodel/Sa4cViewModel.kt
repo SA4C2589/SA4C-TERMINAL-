@@ -799,7 +799,7 @@ class Sa4cViewModel(application: Application) : AndroidViewModel(application) {
       }
       repository.setSystemRunning(system.id, true)
       openNewSession(system.envType)
-      _snackbarMessage.value = "Launched ${system.name} session"
+      _snackbarMessage.value = "${system.name}: simulated sandbox (real Linux: Alpine, Ubuntu, Debian, Kali in the Shell tab)"
     }
   }
 

@@ -1,0 +1,278 @@
+package com.example.shell
+
+import java.io.ByteArrayOutputStream
+import java.io.EOFException
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.util.zip.GZIPInputStream
+
+/** Platform-specific filesystem operations that plain java.io cannot do on Android (API 24+). */
+interface FsOps {
+  fun symlink(target: String, link: File)
+
+  fun chmod(file: File, mode: Int)
+
+  /** Returns the link target if [file] is a symbolic link (even a dangling one), else null. */
+  fun readlink(file: File): String?
+}
+
+/** Result of a tar.gz extraction. */
+data class ExtractResult(val files: Int, val dirs: Int, val symlinks: Int, val skipped: Int)
+
+/**
+ * Minimal, dependency-free tar.gz extractor (ustar, GNU long names, pax headers, symlinks, hard
+ * links). It refuses entries that would be written outside [destDir].
+ */
+object TarGz {
+
+  private const val BLOCK = 512
+
+  fun extract(
+    input: InputStream,
+    destDir: File,
+    fs: FsOps,
+    stripComponents: Int = 0,
+    decompress: (InputStream) -> InputStream = { GZIPInputStream(it, 64 * 1024) },
+    shouldContinue: () -> Boolean = { true },
+  ): ExtractResult {
+    destDir.mkdirs()
+    val root = destDir.canonicalFile
+    val tar = decompress(input.buffered(64 * 1024))
+    val header = ByteArray(BLOCK)
+    var files = 0
+    var dirs = 0
+    var links = 0
+    var skipped = 0
+    var longName: String? = null
+    var longLink: String? = null
+    var paxName: String? = null
+    var paxLink: String? = null
+    var paxSize = -1L
+
+    while (shouldContinue()) {
+      if (!readBlock(tar, header)) break
+      if (header.all { it == 0.toByte() }) break // end-of-archive marker
+
+      val type = header[156].toInt().toChar()
+      var size = parseNumeric(header, 124, 12)
+      if (paxSize >= 0 && (type == '0' || type == '\u0000')) size = paxSize
+
+      when (type) {
+        'L' -> {
+          longName = readString(tar, size)
+          continue
+        }
+        'K' -> {
+          longLink = readString(tar, size)
+          continue
+        }
+        'x' -> {
+          val pax = parsePax(readString(tar, size, trim = false))
+          paxName = pax["path"]
+          paxLink = pax["linkpath"]
+          pax["size"]?.toLongOrNull()?.let { paxSize = it }
+          continue
+        }
+        'g' -> {
+          skipFully(tar, padded(size))
+          continue
+        }
+      }
+
+      var name = longName ?: paxName ?: entryName(header)
+      val linkName = longLink ?: paxLink ?: cString(header, 157, 100)
+      longName = null
+      longLink = null
+      paxName = null
+      paxLink = null
+      paxSize = -1L
+
+      name = stripPath(name, stripComponents)
+      if (name.isEmpty() || name == ".") {
+        skipFully(tar, padded(size))
+        continue
+      }
+      val mode = parseNumeric(header, 100, 8).toInt()
+      val target = File(root, name)
+      if (!isInside(root, target)) {
+        skipFully(tar, padded(size))
+        skipped++
+        continue
+      }
+
+      when (type) {
+        '5' -> {
+          target.mkdirs()
+          fs.chmod(target, mode or 0x1C0) // keep owner rwx so we can always clean up
+          dirs++
+        }
+        '2' -> {
+          if (!prepareParent(root, target, fs)) {
+            skipped++
+          } else {
+            target.delete()
+            fs.symlink(linkName, target)
+            links++
+          }
+          skipFully(tar, padded(size))
+        }
+        '1' -> {
+          val src = File(root, stripPath(linkName, stripComponents))
+          if (prepareParent(root, target, fs) && isInside(root, src) && src.isFile) {
+            src.copyTo(target, overwrite = true)
+            fs.chmod(target, mode or 0x180)
+            files++
+          } else {
+            skipped++
+          }
+          skipFully(tar, padded(size))
+        }
+        '0',
+        '\u0000',
+        '7' -> {
+          if (!prepareParent(root, target, fs)) {
+            skipFully(tar, padded(size))
+            skipped++
+          } else {
+            if (target.isDirectory) target.deleteRecursively() else target.delete()
+            FileOutputStream(target).use { out -> copyExact(tar, out, size) }
+            skipFully(tar, padded(size) - size)
+            fs.chmod(target, mode or 0x180) // owner rw at least
+            files++
+          }
+        }
+        else -> {
+          skipFully(tar, padded(size))
+          skipped++
+        }
+      }
+    }
+    return ExtractResult(files, dirs, links, skipped)
+  }
+
+  private fun stripPath(path: String, strip: Int): String {
+    val parts = path.trimStart('/').split('/').filter { it.isNotEmpty() && it != "." }
+    return parts.drop(strip).joinToString("/")
+  }
+
+  private fun isInside(root: File, f: File): Boolean {
+    val p = f.absoluteFile.toPath().normalize()
+    return p.startsWith(root.toPath())
+  }
+
+  /**
+   * Creates the parent directories of [target] one by one and refuses to continue if any of them is a
+   * symbolic link, so an archive can never write through a link to somewhere outside [root].
+   */
+  private fun prepareParent(root: File, target: File, fs: FsOps): Boolean {
+    val parent = target.parentFile ?: return false
+    val rel = root.toPath().relativize(parent.absoluteFile.toPath().normalize()).toString()
+    var cur = root
+    if (rel.isNotEmpty()) {
+      for (seg in rel.split('/')) {
+        if (seg.isEmpty()) continue
+        cur = File(cur, seg)
+        if (fs.readlink(cur) != null) return false
+        if (!cur.exists() && !cur.mkdir()) return false
+        if (!cur.isDirectory) return false
+      }
+    }
+    return true
+  }
+
+  private fun padded(size: Long): Long = (size + BLOCK - 1) / BLOCK * BLOCK
+
+  private fun readBlock(input: InputStream, buf: ByteArray): Boolean {
+    var off = 0
+    while (off < buf.size) {
+      val n = input.read(buf, off, buf.size - off)
+      if (n < 0) return if (off == 0) false else throw EOFException("Truncated tar header")
+      off += n
+    }
+    return true
+  }
+
+  private fun skipFully(input: InputStream, count: Long) {
+    var left = count
+    val sink = ByteArray(8192)
+    while (left > 0) {
+      val n = input.read(sink, 0, minOf(left, sink.size.toLong()).toInt())
+      if (n < 0) throw EOFException("Truncated tar body")
+      left -= n
+    }
+  }
+
+  private fun copyExact(input: InputStream, out: FileOutputStream, size: Long) {
+    var left = size
+    val buf = ByteArray(64 * 1024)
+    while (left > 0) {
+      val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
+      if (n < 0) throw EOFException("Truncated tar body")
+      out.write(buf, 0, n)
+      left -= n
+    }
+  }
+
+  private fun readString(input: InputStream, size: Long, trim: Boolean = true): String {
+    val bos = ByteArrayOutputStream()
+    var left = size
+    val buf = ByteArray(4096)
+    while (left > 0) {
+      val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
+      if (n < 0) throw EOFException("Truncated tar body")
+      bos.write(buf, 0, n)
+      left -= n
+    }
+    skipFully(input, padded(size) - size)
+    val text = bos.toString("UTF-8")
+    return if (trim) text.trimEnd('\u0000', '\n') else text
+  }
+
+  private fun parsePax(text: String): Map<String, String> {
+    val map = HashMap<String, String>()
+    var i = 0
+    val b = text.toByteArray(Charsets.UTF_8)
+    while (i < b.size) {
+      val sp = (i until b.size).firstOrNull { b[it] == ' '.code.toByte() } ?: break
+      val len = String(b, i, sp - i).toIntOrNull() ?: break
+      if (len <= 0 || i + len > b.size) break
+      val record = String(b, sp + 1, i + len - sp - 1, Charsets.UTF_8).trimEnd('\n')
+      val eq = record.indexOf('=')
+      if (eq > 0) map[record.substring(0, eq)] = record.substring(eq + 1)
+      i += len
+    }
+    return map
+  }
+
+  private fun entryName(h: ByteArray): String {
+    val name = cString(h, 0, 100)
+    val magic = cString(h, 257, 6)
+    val prefix = if (magic.startsWith("ustar")) cString(h, 345, 155) else ""
+    return if (prefix.isEmpty()) name else "$prefix/$name"
+  }
+
+  private fun cString(b: ByteArray, off: Int, len: Int): String {
+    var end = off
+    while (end < off + len && b[end] != 0.toByte()) end++
+    return String(b, off, end - off, Charsets.UTF_8)
+  }
+
+  private fun parseNumeric(b: ByteArray, off: Int, len: Int): Long {
+    if ((b[off].toInt() and 0x80) != 0) { // GNU base-256 encoding
+      var v = (b[off].toInt() and 0x7F).toLong()
+      for (i in 1 until len) v = (v shl 8) or (b[off + i].toLong() and 0xFF)
+      return v
+    }
+    var v = 0L
+    for (i in off until off + len) {
+      val c = b[i].toInt()
+      if (c == 0 || c == ' '.code) {
+        if (v == 0L && c == ' '.code) continue else break
+      }
+      if (c < '0'.code || c > '7'.code) break
+      v = (v shl 3) + (c - '0'.code)
+    }
+    return v
+  }
+}

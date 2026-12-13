@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
@@ -47,13 +49,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.model.OsEnvironmentType
+import com.example.shell.Distro
+import com.example.shell.ShellViewModel
 import com.example.ui.screens.PackagesScreen
+import com.example.ui.screens.ShellScreen
 import com.example.ui.screens.SystemsScreen
 import com.example.ui.screens.TerminalScreen
 import com.example.ui.screens.WorkspaceScreen
 import com.example.ui.theme.Sa4cTerminalTheme
 import com.example.viewmodel.Sa4cViewModel
 
+const val ROUTE_SHELL = "shell"
 const val ROUTE_TERMINAL = "terminal"
 const val ROUTE_PACKAGES = "packages"
 const val ROUTE_SYSTEMS = "systems"
@@ -68,6 +75,12 @@ private data class NavDestination(
 
 private val destinations =
   listOf(
+    NavDestination(
+      ROUTE_SHELL,
+      R.string.nav_shell,
+      Icons.Filled.Code,
+      Icons.Outlined.Code,
+    ),
     NavDestination(
       ROUTE_TERMINAL,
       R.string.nav_terminal,
@@ -96,7 +109,7 @@ private val destinations =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sa4cApp(vm: Sa4cViewModel = viewModel()) {
+fun Sa4cApp(vm: Sa4cViewModel = viewModel(), shellVm: ShellViewModel = viewModel()) {
   val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
   val showExtraKeys by vm.showExtraKeys.collectAsStateWithLifecycle()
   val fontSize by vm.fontSize.collectAsStateWithLifecycle()
@@ -135,7 +148,7 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel()) {
     splitPaneSessionId?.let { id -> sessions.find { it.id == id && it.id != activeSession.id } }
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
-  val currentRoute = backStackEntry?.destination?.route ?: ROUTE_TERMINAL
+  val currentRoute = backStackEntry?.destination?.route ?: ROUTE_SHELL
   val snackbarHostState = remember { SnackbarHostState() }
 
   LaunchedEffect(snackbarMessage) {
@@ -158,13 +171,14 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel()) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
       val useNavigationRail = maxWidth >= 600.dp
       val showChrome = !(currentRoute == ROUTE_TERMINAL && focusMode)
+      val fullBleed = currentRoute == ROUTE_TERMINAL || currentRoute == ROUTE_SHELL
 
       Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
           // Only show global TopAppBar on non-Terminal tabs so Terminal stays spacious and uncluttered
-          if (currentRoute != ROUTE_TERMINAL) {
+          if (!fullBleed) {
             CenterAlignedTopAppBar(
               title = {
                 Text(
@@ -227,7 +241,8 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel()) {
           }
 
           Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-            NavHost(navController = navController, startDestination = ROUTE_TERMINAL) {
+            NavHost(navController = navController, startDestination = ROUTE_SHELL) {
+              composable(ROUTE_SHELL) { ShellScreen(vm = shellVm) }
               composable(ROUTE_TERMINAL) {
                 TerminalScreen(
                   sessions = sessions,
@@ -298,8 +313,21 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel()) {
                   runningSystemIds = runningSystemIds,
                   onToggleInstall = vm::toggleSystemInstall,
                   onLaunchSystem = { sys ->
-                    vm.launchSystemInTerminal(sys)
-                    navigateToRoute(ROUTE_TERMINAL)
+                    val real =
+                      when (sys.envType) {
+                        OsEnvironmentType.KALI_LINUX -> Distro.KALI
+                        OsEnvironmentType.UBUNTU -> Distro.UBUNTU
+                        OsEnvironmentType.DEBIAN -> Distro.DEBIAN
+                        OsEnvironmentType.ALPINE -> Distro.ALPINE
+                        else -> null
+                      }
+                    if (real != null) {
+                      shellVm.openOrInstall(real)
+                      navigateToRoute(ROUTE_SHELL)
+                    } else {
+                      vm.launchSystemInTerminal(sys)
+                      navigateToRoute(ROUTE_TERMINAL)
+                    }
                   },
                   onStopSystem = vm::stopSystem,
                 )

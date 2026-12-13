@@ -1,0 +1,59 @@
+package com.example.shell
+
+/** Linux distributions that can be installed into proot. */
+enum class Distro(val id: String, val title: String, val minFreeMb: Long, val loginShell: String) {
+  ALPINE("alpine", "Alpine", 200, "/bin/sh"),
+  UBUNTU("ubuntu", "Ubuntu", 700, "/bin/bash"),
+  DEBIAN("debian", "Debian", 600, "/bin/bash"),
+  KALI("kali", "Kali Linux", 2500, "/bin/bash"),
+}
+
+/** A resolved rootfs download. */
+data class RootfsSource(
+  val url: String,
+  val fileName: String,
+  val sha256: String?,
+  val xz: Boolean,
+  val stripComponents: Int,
+  /** Optional URL of a `<hash>  <name>` SHA-512 file; verified when it can be fetched. */
+  val sha512Url: String? = null,
+)
+
+object RootfsResolver {
+
+  /** Picks the newest `ubuntu-base-*-base-<arch>.tar.gz` entry out of a SHA256SUMS file. */
+  fun ubuntuFromSums(sums: String, baseUrl: String, arch: String): RootfsSource? {
+    val re = Regex("""^([0-9a-fA-F]{64})\s+\*?(ubuntu-base-([0-9.]+)-base-${Regex.escape(arch)}\.tar\.gz)\s*$""")
+    val best =
+      sums.lineSequence().mapNotNull { re.matchEntire(it.trim()) }.maxWithOrNull(
+        compareBy({ versionKey(it.groupValues[3]) })
+      ) ?: return null
+    val name = best.groupValues[2]
+    return RootfsSource(baseUrl + name, name, best.groupValues[1].lowercase(), xz = false, stripComponents = 0)
+  }
+
+  fun kali(arch: String): RootfsSource {
+    val name = "kali-nethunter-rootfs-minimal-$arch.tar.xz"
+    val url = "https://kali.download/nethunter-images/current/rootfs/$name"
+    return RootfsSource(url, name, null, xz = true, stripComponents = 1, sha512Url = "$url.sha512sum")
+  }
+
+  /** Debian slim rootfs published by the Debian docker-artifacts project (Git LFS), hash from raw. */
+  fun debian(arch: String, sha256: String): RootfsSource {
+    val branch = mapOf("arm64" to "dist-arm64v8", "armhf" to "dist-arm32v7", "amd64" to "dist-amd64")[arch] ?: "dist-$arch"
+    val url = "https://media.githubusercontent.com/media/debuerreotype/docker-debian-artifacts/$branch/trixie/slim/rootfs.tar.xz"
+    return RootfsSource(url, "debian-trixie-$arch-rootfs.tar.xz", sha256, xz = true, stripComponents = 0)
+  }
+
+  fun debianHashUrl(arch: String): String {
+    val branch = mapOf("arm64" to "dist-arm64v8", "armhf" to "dist-arm32v7", "amd64" to "dist-amd64")[arch] ?: "dist-$arch"
+    return "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/$branch/trixie/slim/rootfs.tar.xz.sha256"
+  }
+
+  /** First 64/128-hex token of a checksum file, or null. */
+  fun firstHash(text: String, length: Int): String? =
+    Regex("(?i)\\b[0-9a-f]{$length}\\b").find(text)?.value?.lowercase()
+
+  private fun versionKey(v: String): Long =
+    v.split('.').fold(0L) { acc, p -> acc * 1000 + (p.toLongOrNull() ?: 0) }
+}

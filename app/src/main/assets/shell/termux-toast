@@ -1,0 +1,3 @@
+#!/system/bin/sh
+if [ $# -eq 0 ]; then t=$(cat); else t="$*"; fi
+exec "$PREFIX/bin/sa4c-api" toast "$t"

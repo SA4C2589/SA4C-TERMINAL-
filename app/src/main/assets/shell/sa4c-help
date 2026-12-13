@@ -1,0 +1,15 @@
+#!/system/bin/sh
+cat <<'EOF'
+SA4C-TERMINAL quick help
+  alpine | ubuntu | debian | kali     enter an installed Linux
+  pkg install|update|search|...       packages (pkg use <distro> switches apk/apt target)
+  sa4c-backup <distro> [file]         save a Linux to a .tar.gz      sa4c-restore <distro> <file>
+  termux-setup-storage                access phone storage (~/storage, /sdcard inside Linux)
+  termux-clipboard-get|set, termux-toast, termux-vibrate, termux-notification,
+  termux-battery-status, termux-open <file|url>, termux-wake-lock|unlock
+  ~/.sa4c/boot/*.sh                   scripts run after the phone boots (make them executable)
+  inside a Linux: sa4c-desktop        XFCE desktop over VNC (connect a VNC app to 127.0.0.1:5901)
+Android may kill background processes. Tap KEEP in the Shell tab (battery exemption + wake lock).
+On Android 12+ you can also run once from a PC:
+  adb shell device_config put activity_manager max_phantom_processes 2147483647
+EOF

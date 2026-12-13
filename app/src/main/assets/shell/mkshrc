@@ -1,0 +1,23 @@
+# SA4C-TERMINAL interactive shell setup (sourced by mksh via $ENV).
+case "$-" in *i*) ;; *) return 0 ;; esac
+
+PS1='sa4c:${PWD} \$ '
+alias ll='ls -la'
+alias la='ls -A'
+alias ..='cd ..'
+alias update='pkg update'
+alias upgrade='pkg upgrade'
+
+if [ -z "$SA4C_MOTD_SHOWN" ]; then
+  export SA4C_MOTD_SHOWN=1
+  echo "SA4C-TERMINAL - real shell with PTY"
+  found=""
+  for d in alpine ubuntu debian kali; do
+    [ -f "$(dirname "$PREFIX")/distro/$d/.sa4c-installed" ] && found="$found $d"
+  done
+  if [ -n "$found" ]; then
+    echo "Installed Linux:$found   (type the name to enter, e.g. 'ubuntu')   pkg install <name>"
+  else
+    echo "Tap Alpine / Ubuntu / Kali above to install a real Linux (pkg, apt, apk)."
+  fi
+fi

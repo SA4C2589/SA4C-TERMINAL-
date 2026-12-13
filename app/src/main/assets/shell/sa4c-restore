@@ -1,0 +1,8 @@
+#!/system/bin/sh
+# sa4c-restore <distro> <backup.tar.gz>  - replace an installed Linux with a backup.
+d="$1"; f="$2"
+{ [ -z "$d" ] || [ ! -f "$f" ]; } && { echo "usage: sa4c-restore <distro> <backup.tar.gz>" >&2; exit 2; }
+ROOT="$(dirname "$PREFIX")/distro/$d"
+echo "This replaces $d with the backup. Press Enter to continue, Ctrl+C to cancel."
+read -r _
+rm -rf "$ROOT" && mkdir -p "$ROOT" && gzip -dc "$f" | tar -C "$ROOT" -xf - && echo "Restored $d" || { echo "Restore failed" >&2; exit 1; }
