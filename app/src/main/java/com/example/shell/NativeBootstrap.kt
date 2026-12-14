@@ -1,6 +1,7 @@
 package com.example.shell
 
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
@@ -44,8 +45,11 @@ object NativeBootstrap {
         val entry = zip.nextEntry ?: break
         if (++entries > MAX_ENTRIES) throw IOException("Bootstrap contains too many entries")
         if (entry.name == "SYMLINKS.txt") {
-          val data = zip.readNBytes(16 * 1024 * 1024 + 1)
-          if (data.size > 16 * 1024 * 1024) throw IOException("Bootstrap symlink table is too large")
+          val dataOut = ByteArrayOutputStream()
+          val metaBuffer = ByteArray(8192)
+          while (true) { val count = zip.read(metaBuffer); if (count < 0) break; if (dataOut.size() + count > 16 * 1024 * 1024) throw IOException("Bootstrap symlink table is too large"); dataOut.write(metaBuffer, 0, count) }
+          val data = dataOut.toByteArray()
+          
           data.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split("\u2190")
             if (parts.size != 2) throw IOException("Invalid bootstrap symlink record")
