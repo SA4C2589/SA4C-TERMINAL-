@@ -41,11 +41,30 @@ class LinuxInstaller(private val context: Context) {
   }
 
   private val SCRIPTS = listOf(
-    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "apk", "pkg", "apt", "apt-get", "sa4c-api",
-    "termux-torch", "termux-share", "sa4c-tasker", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
-    "termux-vibrate", "termux-battery-status", "termux-notification", "termux-open", "termux-open-url",
-    "termux-wake-lock", "termux-wake-unlock", "termux-setup-storage", "termux-info",
+    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "ns", "apk", "pkg", "apt", "apt-get", "sa4c-api",
+    "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
+    "sa4c-clipboard-get", "sa4c-clipboard-set", "sa4c-toast", "sa4c-vibrate", "sa4c-battery-status", "sa4c-notification",
+    "sa4c-open", "sa4c-open-url", "sa4c-wake-lock", "sa4c-wake-unlock", "sa4c-setup-storage", "sa4c-info",
   )
+
+  private val API_SCRIPT_ASSETS = mapOf(
+    "sa4c-torch" to "termux-torch",
+    "sa4c-share" to "termux-share",
+    "sa4c-clipboard-get" to "termux-clipboard-get",
+    "sa4c-clipboard-set" to "termux-clipboard-set",
+    "sa4c-toast" to "termux-toast",
+    "sa4c-vibrate" to "termux-vibrate",
+    "sa4c-battery-status" to "termux-battery-status",
+    "sa4c-notification" to "termux-notification",
+    "sa4c-open" to "termux-open",
+    "sa4c-open-url" to "termux-open-url",
+    "sa4c-wake-lock" to "termux-wake-lock",
+    "sa4c-wake-unlock" to "termux-wake-unlock",
+    "sa4c-setup-storage" to "termux-setup-storage",
+    "sa4c-info" to "termux-info",
+  )
+
+  private val API_SCRIPT_NAMES = API_SCRIPT_ASSETS.keys + "sa4c-api"
 
   fun isInstalled(d: Distro): Boolean = File(binDir, "proot").canExecute() && File(rootfsDir(d), ".sa4c-installed").exists()
 
@@ -65,10 +84,15 @@ class LinuxInstaller(private val context: Context) {
     File(prefixDir, "etc").mkdirs()
     File(homeDir, ".sa4c/boot").parentFile?.mkdirs()
     homeDir.mkdirs()
+    for (legacy in API_SCRIPT_ASSETS.values) {
+      File(apiDir, legacy).delete()
+      File(binDir, legacy).delete()
+    }
     for (name in SCRIPTS) {
-      val api = name.startsWith("termux-") || name == "sa4c-api"
+      val api = name in API_SCRIPT_NAMES
       val out = File(if (api) apiDir else binDir, name)
-      context.assets.open("shell/${if (name == "sa4c-pkg") "pkg" else name}").use { src -> out.outputStream().use { src.copyTo(it) } }
+      val assetName = API_SCRIPT_ASSETS[name] ?: if (name == "sa4c-pkg") "pkg" else name
+      context.assets.open("shell/$assetName").use { src -> out.outputStream().use { src.copyTo(it) } }
       out.setExecutable(true, false)
     }
     val rc = File(homeDir, ".mkshrc")
