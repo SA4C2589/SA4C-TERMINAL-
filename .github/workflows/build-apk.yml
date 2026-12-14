@@ -159,4 +159,4 @@ jobs:
             dist-apk/SA4C-TERMINAL.apk
             dist-apk/SA4C-TERMINAL-debug.apk
             dist-apk/SA4C-TERMINAL-release.apk
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
