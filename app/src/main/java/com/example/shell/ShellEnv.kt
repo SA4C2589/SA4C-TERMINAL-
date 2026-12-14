@@ -39,7 +39,7 @@ object ShellEnv {
         "USER=sa4c",
       )
     if (native) {
-      // Keeps `pkg` on this app's own repository instead of the official com.termux mirrors.
+      // Keeps `pkg` on this app's own repository instead of upstream mirrors.
       env += "TERMUX_PKG_NO_MIRROR_SELECT=true"
       listOf("libtermux-exec-ld-preload.so", "libtermux-exec.so")
         .map { File("$prefix/lib/$it") }
