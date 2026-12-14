@@ -4,6 +4,7 @@ package com.example.shell
 enum class KaliRootfsVariant(val id: String, val title: String, val minFreeMb: Long) {
   MINIMAL("minimal", "Minimal", 2500),
   NANO("nano", "Nano", 4000),
+  FULL("full", "Full", 12000),
 }
 
 /** Linux distributions that can be installed into proot. */
