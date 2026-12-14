@@ -1,6 +1,6 @@
-name: Build native Termux packages
+name: Build SA4C native runtime packages
 
-# Builds termux-packages for this app's package name and publishes an apt repository in the
+# Builds the upstream package sources for this app's package name and publishes an apt repository in the
 # release "apt-aarch64". Empty "packages" builds the base bootstrap; do that first.
 on:
   workflow_dispatch:
