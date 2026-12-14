@@ -49,6 +49,12 @@ class LinuxInstaller(private val context: Context) {
 
   fun isInstalled(d: Distro): Boolean = File(binDir, "proot").canExecute() && File(rootfsDir(d), ".sa4c-installed").exists()
 
+  fun isInstalled(d: Distro, variant: KaliRootfsVariant): Boolean {
+    val marker = File(rootfsDir(d), ".sa4c-installed")
+    return File(binDir, "proot").canExecute() && marker.exists() &&
+      (d != Distro.KALI || marker.readText().trim() == variant.id)
+  }
+
   /** Writes the helper scripts (pkg, apk, apt, alpine, mkshrc). Safe to call on every start. */
   fun installScripts() {
     installBundledProot()
@@ -86,13 +92,14 @@ class LinuxInstaller(private val context: Context) {
   }
 
   /** Blocking. Call from a background thread. [shouldContinue] lets the caller cancel. */
-  fun install(distro: Distro, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
+  fun install(distro: Distro, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
     try {
       val arch =
         Arch.values().firstOrNull { a -> Build.SUPPORTED_ABIS.any { it == a.abi } }
           ?: throw IOException("Unsupported CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
-      if (filesDir.usableSpace < distro.minFreeMb * 1024 * 1024) {
-        throw IOException("Not enough free storage (need about ${distro.minFreeMb} MB).")
+      val requiredMb = if (distro == Distro.KALI) variant.minFreeMb else distro.minFreeMb
+      if (filesDir.usableSpace < requiredMb * 1024 * 1024) {
+        throw IOException("Not enough free storage (need about $requiredMb MB for ${if (distro == Distro.KALI) variant.title else distro.title}).")
       }
 
       installScripts()
@@ -116,9 +123,11 @@ class LinuxInstaller(private val context: Context) {
 
       // 2) root filesystem ----------------------------------------------------------------------
       val root = rootfsDir(distro)
-      if (!File(root, ".sa4c-installed").exists()) {
+      val marker = File(root, ".sa4c-installed")
+      val alreadyCorrect = marker.exists() && (distro != Distro.KALI || marker.readText().trim() == variant.id)
+      if (!alreadyCorrect) {
         onState(InstallState.Running("Finding latest ${distro.title} release", null))
-        val source = resolveSource(distro, arch)
+        val source = resolveSource(distro, arch, variant)
 
         val tarball = File(context.cacheDir, source.fileName)
         onState(InstallState.Running("Downloading ${distro.title}", 0f))
@@ -140,7 +149,7 @@ class LinuxInstaller(private val context: Context) {
           throw IOException("Cancelled.")
         }
         configureRootfs(distro, root)
-        File(root, ".sa4c-installed").writeText("ok\n")
+        File(root, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\n" else "default\n")
       }
       onState(InstallState.Done)
     } catch (e: Exception) {
@@ -150,7 +159,7 @@ class LinuxInstaller(private val context: Context) {
     }
   }
 
-  private fun resolveSource(distro: Distro, arch: Arch): RootfsSource =
+  private fun resolveSource(distro: Distro, arch: Arch, variant: KaliRootfsVariant): RootfsSource =
     when (distro) {
       Distro.ALPINE -> {
         val base = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/${arch.alpine}/"
@@ -170,7 +179,7 @@ class LinuxInstaller(private val context: Context) {
         RootfsResolver.debian(arch.debian, hash)
       }
       Distro.KALI ->
-        RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian)
+        RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian, variant)
           ?: throw IOException("Kali checksum not found - install stopped.")
     }
 
