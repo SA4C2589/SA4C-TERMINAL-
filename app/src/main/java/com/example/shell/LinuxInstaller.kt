@@ -122,9 +122,7 @@ class LinuxInstaller(private val context: Context) {
         Arch.values().firstOrNull { a -> Build.SUPPORTED_ABIS.any { it == a.abi } }
           ?: throw IOException("Unsupported CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
       val requiredMb = if (distro == Distro.KALI) variant.minFreeMb else distro.minFreeMb
-      if (filesDir.usableSpace < requiredMb * 1024 * 1024) {
-        throw IOException("Not enough free storage (need about $requiredMb MB for ${if (distro == Distro.KALI) variant.title else distro.title}).")
-      }
+      InstallSafety.storageError(filesDir.usableSpace, requiredMb)?.let { throw IOException(it) }
 
       installScripts()
 
@@ -148,6 +146,9 @@ class LinuxInstaller(private val context: Context) {
       // 2) root filesystem ----------------------------------------------------------------------
       val root = rootfsDir(distro)
       val marker = File(root, ".sa4c-installed")
+      val staging = File(root.parentFile, "${distro.id}.staging")
+      val backup = File(root.parentFile, "${distro.id}.backup")
+      InstallSafety.restoreBackupIfNeeded(root, backup)
       val alreadyCorrect = marker.exists() && (distro != Distro.KALI || marker.readText().trim() == variant.id)
       if (!alreadyCorrect) {
         onState(InstallState.Running("Finding latest ${distro.title} release", null))
