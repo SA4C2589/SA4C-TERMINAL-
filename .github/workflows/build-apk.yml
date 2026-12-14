@@ -2,7 +2,7 @@ name: Build SA4C-TERMINAL APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, second-edition ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
             || echo "::warning::No native bootstrap release yet - run 'Build native Termux packages' first."
 
-      - name: Bundle Termux proot (needed for Linux to work on Android)
+      - name: Bundle SA4C Linux runtime (needed for Linux environments)
         run: python3 .github/fetch-proot.py
 
       - name: Set up JDK 21
