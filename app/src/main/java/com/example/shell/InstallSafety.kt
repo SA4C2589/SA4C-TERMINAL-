@@ -55,4 +55,10 @@ object InstallSafety {
   fun restoreBackupIfNeeded(target: File, backup: File) {
     if (!target.exists() && backup.exists()) backup.renameTo(target)
   }
+
+  /** Returns the size of regular files below an app-managed environment directory. */
+  fun directorySizeBytes(root: File): Long {
+    if (!root.exists() || !root.isDirectory) return 0L
+    return root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+  }
 }
