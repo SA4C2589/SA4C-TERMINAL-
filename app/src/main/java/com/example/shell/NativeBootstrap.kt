@@ -53,7 +53,15 @@ object NativeBootstrap {
           data.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split("\u2190")
             if (parts.size != 2) throw IOException("Invalid bootstrap symlink record")
-            links += safeRelative(parts[0]) to parts[1]
+            val linkName = safeRelative(parts[0])
+            val target = parts[1]
+            if (target.isBlank() || target.startsWith("/") || target.any { it.code == 0 }) {
+              throw IOException("Unsafe bootstrap symlink target")
+            }
+            if (links.any { it.first == linkName } || seen.contains(linkName)) {
+              throw IOException("Duplicate bootstrap symlink: $linkName")
+            }
+            links += linkName to target
           }
           continue
         }
