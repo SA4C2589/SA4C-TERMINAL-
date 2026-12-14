@@ -40,6 +40,9 @@ object TarGz {
     maxEntryBytes: Long = 16L * 1024L * 1024L * 1024L,
     maxExpandedBytes: Long = 64L * 1024L * 1024L * 1024L,
   ): ExtractResult {
+    require(maxEntries > 0 && maxEntryBytes > 0L && maxExpandedBytes > 0L) {
+      "Archive safety limits must be positive."
+    }
     destDir.mkdirs()
     val root = destDir.canonicalFile
     val tar = decompress(input.buffered(64 * 1024))
@@ -120,15 +123,31 @@ object TarGz {
 
       when (type) {
         '5' -> {
-          target.mkdirs()
-          fs.chmod(target, mode or 0x1C0) // keep owner rwx so we can always clean up
-          dirs++
-        }
-        '2' -> {
           if (!prepareParent(root, target, fs)) {
             skipped++
           } else {
-            target.delete()
+            if (fs.readlink(target) != null || (target.exists() && !target.isDirectory)) {
+              if (!target.delete()) {
+                skipped++
+                continue
+              }
+            }
+            if (target.exists() || target.mkdirs()) {
+              if (fs.readlink(target) == null && target.canonicalFile.toPath().startsWith(root.toPath())) {
+                fs.chmod(target, mode or 0x1C0) // keep owner rwx so we can always clean up
+                dirs++
+              } else {
+                skipped++
+              }
+            } else {
+              skipped++
+            }
+          }
+        }
+        '2' -> {
+          if (!prepareParent(root, target, fs) || !removeExistingTarget(root, target, fs)) {
+            skipped++
+          } else {
             fs.symlink(linkName, target)
             links++
           }
@@ -141,9 +160,10 @@ object TarGz {
             isInside(root, src) &&
             src.canonicalFile.toPath().startsWith(root.toPath()) &&
             fs.readlink(src) == null &&
-            src.isFile
+            src.isFile &&
+            removeExistingTarget(root, target, fs)
           ) {
-            src.copyTo(target, overwrite = true)
+            src.copyTo(target, overwrite = false)
             fs.chmod(target, mode or 0x180)
             files++
           } else {
@@ -154,11 +174,10 @@ object TarGz {
         '0',
         '\u0000',
         '7' -> {
-          if (!prepareParent(root, target, fs)) {
+          if (!prepareParent(root, target, fs) || !removeExistingTarget(root, target, fs)) {
             skipFully(tar, padded(size))
             skipped++
           } else {
-            if (target.isDirectory) target.deleteRecursively() else target.delete()
             FileOutputStream(target).use { out -> copyExact(tar, out, size) }
             skipFully(tar, padded(size) - size)
             fs.chmod(target, mode or 0x180) // owner rw at least
@@ -182,6 +201,14 @@ object TarGz {
   private fun isInside(root: File, f: File): Boolean {
     val p = f.absoluteFile.toPath().normalize()
     return p.startsWith(root.toPath())
+  }
+
+  /** Removes an existing entry without following a symbolic link at the destination. */
+  private fun removeExistingTarget(root: File, target: File, fs: FsOps): Boolean {
+    if (!prepareParent(root, target, fs)) return false
+    if (fs.readlink(target) != null) return target.delete()
+    if (!target.exists()) return true
+    return if (target.isDirectory) target.deleteRecursively() else target.delete()
   }
 
   /**
