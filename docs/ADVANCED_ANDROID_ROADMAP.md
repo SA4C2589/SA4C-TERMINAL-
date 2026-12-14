@@ -1,0 +1,89 @@
+# SA4C Advanced Android Edition — Engineering Roadmap
+
+Status: Day 1 baseline audit
+Target: Android only
+Working branch: `second-edition`
+Protected baseline: `main` must not be modified by this work.
+
+## Product direction
+
+SA4C is an Android-first advanced terminal and device-development workspace. The near-term goal is a reliable, modular Android application with a real PTY, managed Linux userlands, explicit permission handling, optional user-authorized ADB integration, root-capability detection/integration on already-rooted devices, defensive network diagnostics, developer toolchains, and system monitoring.
+
+The app must never claim to have Android root when it only has PRoot's simulated root identity. It must not silently bypass Android security controls or attempt privilege escalation exploits. Root operations require an already-rooted device and explicit authorization through the installed root manager.
+
+## Day 1 — verified baseline
+
+Repository: `SA4C2589/SA4C-TERMINAL-`
+Branch head audited: `d4da7b7ccc889393b40199d747033ca625368fb0`
+
+### Existing foundation
+
+- Kotlin + Jetpack Compose Android application; application ID `com.sa4c.liton`.
+- Minimum SDK 24, compile SDK 36, target SDK 28.
+- Terminal emulator and terminal view are separate Gradle modules.
+- ShellViewModel owns PTY sessions, tabs, environment setup and background session coordination.
+- LinuxInstaller installs a PRoot-based Linux userland and checksum-verifies downloaded components/rootfs when a checksum is available.
+- Distro definitions currently include Alpine, Ubuntu, Debian and Kali.
+- Kali rootfs choices currently include Minimal, Nano and Full.
+- Native bootstrap is currently packaged for ARM64 only.
+- RootBridge currently searches common `su` paths and exposes a root-command helper; detection of an `su` binary alone is not sufficient proof that a root request was approved or that a command ran with UID 0.
+- Existing tests cover archive extraction/path traversal handling, release-index parsing, and rootfs source resolution.
+
+### Risks and constraints to address
+
+1. **Root capability verification:** distinguish `su` binary presence, root-manager authorization, successful command execution, and actual effective UID. Never label PRoot as device root.
+2. **Target SDK trade-off:** target SDK 28 is an intentional legacy execution compatibility choice in the current build. It carries Android compatibility, security and distribution-policy implications. Do not change it casually; first design and test a supported native execution strategy.
+3. **ABI coverage:** the native bootstrap asset is ARM64-only even though the PRoot distro resolver has additional ABI mappings. Report unsupported native bootstrap architectures accurately.
+4. **Storage permissions:** legacy shared-storage permissions are present. Move toward scoped storage / Storage Access Framework where practical; request only permissions needed for a feature.
+5. **Exported components:** audit exported receivers, caller authentication, replay resistance and token storage before enabling external automation.
+6. **Long-running work:** verify foreground-service behavior and notification permission handling on current Android versions.
+7. **Downloads and extraction:** preserve checksum validation, cancellation, safe archive extraction, atomic installation and clear recovery after interrupted downloads.
+8. **Network tooling:** build defensive diagnostics for networks/devices the user owns or is authorized to assess. Do not build stealth, credential theft, exploit automation or unauthorized access features.
+
+## Planned milestones
+
+### M1 — Core reliability and security foundation
+- Document app modules, process boundaries and runtime modes.
+- Add a capability model: Standard, ADB-authorized, and Root-authorized.
+- Add truthful capability reporting and structured diagnostics.
+- Audit exported components, storage access, foreground services and command execution.
+- Add unit tests for capability-state decisions and failure paths.
+
+### M2 — Linux environment manager
+- Stabilize install, update, launch, stop, backup and recovery flows.
+- Make distro/variant/ABI support explicit.
+- Add install integrity and storage preflight checks.
+- Keep PRoot userland root clearly separate from Android device root.
+
+### M3 — Root and ADB integration
+- Root: detect candidate `su`, request authorization through the existing root manager, verify effective UID, apply timeouts and capture auditable results.
+- ADB: use documented, user-enabled Android debugging routes and explicit pairing/authorization. No hidden ADB activation or permission bypass.
+- Keep unsupported operations disabled with an explanation rather than pretending success.
+
+### M4 — Defensive Security Lab
+- Add local device diagnostics and safe network inventory/health checks.
+- Require clear scope confirmation for scans and conservative rate limits.
+- Provide readable findings, evidence and remediation guidance.
+
+### M5 — Developer toolchains
+- Improve Python, C/C++, Java and Rust workflows where Android ABI/storage constraints permit.
+- Add reproducible package/toolchain installation and version reporting.
+
+### M6 — System monitor and quality
+- CPU, memory, storage, battery, process and app-session telemetry within Android's permitted APIs.
+- Performance, stability, battery and storage testing on representative Android devices.
+- Publish only builds that pass CI and documented smoke tests.
+
+## Definition of done
+
+- Build succeeds in GitHub Actions.
+- Unit tests and lint checks pass or have explicitly documented, reviewed exceptions.
+- Root/ADB capability status is verified, never inferred from a label or PRoot.
+- No feature claims access beyond Android's actual permission model.
+- Install/update/cancel/recovery flows are tested.
+- Main branch remains unchanged; all development changes are isolated to `second-edition`.
+- Release notes state device/ABI limitations and whether the APK is debug- or release-signed.
+
+## Working protocol
+
+Work incrementally. At the end of each task, report what changed, files touched, tests/build status, known limitations, and the next planned task. Continue only when the user sends “next”.
