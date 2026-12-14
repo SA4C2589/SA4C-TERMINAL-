@@ -60,6 +60,35 @@ class InstallSafetyTest {
     assertFalse(InstallSafety.isSafeArchiveEntry("../outside"))
     assertFalse(InstallSafety.isSafeArchiveEntry("etc/../../outside"))
     assertFalse(InstallSafety.isSafeArchiveEntry(""))
+    assertFalse(InstallSafety.isSafeArchiveEntry("folder\\..\\outside"))
+    assertTrue(InstallSafety.isSafeArchiveEntry("./"))
+    assertTrue(InstallSafety.isSafeArchiveEntry("usr/lib/"))
+  }
+
+  @Test
+  fun `tar header checksum accepts valid header and rejects tampering`() {
+    val header = ByteArray(512)
+    "file.txt".toByteArray().copyInto(header, 0)
+    "0000644\u0000".toByteArray().copyInto(header, 100)
+    "00000000000\u0000".toByteArray().copyInto(header, 124)
+    "0".toByteArray().copyInto(header, 156)
+    "ustar".toByteArray().copyInto(header, 257)
+    for (i in 148..155) header[i] = 32
+    val checksum = header.sumOf { (it.toInt() and 0xFF).toLong() }
+    val encoded = checksum.toString(8).padStart(6, '0') + "\u0000 "
+    encoded.toByteArray().copyInto(header, 148)
+
+    assertTrue(InstallSafety.isValidTarHeaderChecksum(header))
+    header[0] = 'X'.code.toByte()
+    assertFalse(InstallSafety.isValidTarHeaderChecksum(header))
+  }
+
+  @Test
+  fun `tar header checksum rejects wrong-sized and malformed headers`() {
+    assertFalse(InstallSafety.isValidTarHeaderChecksum(ByteArray(511)))
+    val header = ByteArray(512)
+    "not-octal".toByteArray().copyInto(header, 148)
+    assertFalse(InstallSafety.isValidTarHeaderChecksum(header))
   }
 
   @Test
