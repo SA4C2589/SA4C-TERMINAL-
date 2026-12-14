@@ -102,3 +102,13 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Standard mode is identified as the current execution context.
 - ADB is reported as not connected because an authorized ADB bridge is not implemented yet.
 - Root/ADB mode switching and command routing are intentionally not exposed as working controls until their execution paths are implemented and device-tested.
+
+
+### Day 4 — Linux installer reliability
+- Added a reusable storage preflight check with a clear available/required-space error.
+- Require a valid 64-character SHA-256 digest for every downloaded rootfs; reject missing or malformed digests before extraction.
+- Extract new rootfs archives into a sibling staging directory instead of deleting the existing distro first.
+- Activate the staged environment through same-parent directory renames and preserve/restore a backup if activation fails.
+- Remove incomplete download files after cancellation or network/write failures.
+- Added JVM tests for storage checks, SHA-256 validation, staged replacement and backup recovery.
+- Device-level install/upgrade/cancel tests and live distro mirror verification remain outstanding.
