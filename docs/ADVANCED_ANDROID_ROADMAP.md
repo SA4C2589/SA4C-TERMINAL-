@@ -144,3 +144,11 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - The active rootfs is renamed to a recovery backup before activation; it is retained after success rather than automatically deleted. Failed activation attempts restore the previous directory when possible.
 - Added JVM coverage for archive entry path validation.
 - The shell helpers still depend on the distro shell having compatible `tar`, `gzip`, `awk`, and filesystem rename behavior. They have not yet been exercised on physical Android devices or with hostile archive fixtures; SAF picker integration and automated end-to-end restore tests remain future work.
+
+### Day 9 — Protect the Actions-minute budget
+- Audited the existing APK workflow and found that every push to `second-edition` triggered the full Android SDK/Gradle APK pipeline.
+- Removed automatic push and pull-request triggers from the APK workflow. It is now manual-only through `workflow_dispatch`.
+- Added a required `confirm_final_build` boolean gate, defaulting to false. The build job is skipped unless the user explicitly confirms an intentional APK build.
+- Disabled cancel-in-progress for this workflow so an intentional final build is not cancelled by another queued run.
+- This change prevents routine source commits from consuming the Actions runner budget. It does not itself validate Android compilation; the next intentional build remains deferred to the agreed final-build milestone.
+- SAF backup/restore picker and a fully tested archive writer remain pending; no backup/restore feature is claimed complete by this workflow change.
