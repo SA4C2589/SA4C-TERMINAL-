@@ -45,6 +45,10 @@ jobs:
           OPTIONAL=" ed debianutils dos2unix inetutils lsof nano net-tools patch unzip termux-services tsu "
           sed -i "s#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || return \$?#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || { case \"$OPTIONAL\" in *\" \$package_name \"*) echo \"::warning::skipped optional package \$package_name\" ;; *) return 1 ;; esac; }#" scripts/build-bootstraps.sh
           grep -q "skipped optional package" scripts/build-bootstraps.sh
+          # The container's AppArmor profile only lets it write under output/, so the finished
+          # bootstrap zip must go there (moving it to the repository root is "Permission denied").
+          sed -i 's|"$TERMUX_PACKAGES_DIRECTORY/"$|"$TERMUX_PACKAGES_DIRECTORY/output/"|' scripts/build-bootstraps.sh
+          grep -qF '"$TERMUX_PACKAGES_DIRECTORY/output/"' scripts/build-bootstraps.sh
           # upstream passes an unset variable to the second stage
           sed -i 's|add_termux_bootstrap_second_stage_files "$package_arch"|add_termux_bootstrap_second_stage_files "$TERMUX_ARCH"|' scripts/build-bootstraps.sh
 
@@ -83,12 +87,17 @@ jobs:
           key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
 
+      # The host reads and writes the archive and pipes it through docker: the container may not.
       - name: Unpack progress into the build container
+        continue-on-error: true
         working-directory: tp
         run: |
           [ -f .state/data.tar ] || { echo "No earlier progress - full build."; exit 0; }
-          ./scripts/run-docker.sh bash -c 'tar -C /data --no-overwrite-dir -xf .state/data.tar || { rm -rf /data/data/.built-packages output; exit 1; }' \
-            || echo "::warning::Could not restore earlier progress - building from the start."
+          ./scripts/run-docker.sh true
+          docker exec -i termux-package-builder tar -C /data --no-overwrite-dir -xf - < .state/data.tar || {
+            docker exec termux-package-builder rm -rf /data/data/.built-packages
+            echo "::warning::Could not restore earlier progress - building from the start."
+          }
 
       - name: Build
         timeout-minutes: 300 # leaves time to save progress before the job limit
@@ -110,14 +119,17 @@ jobs:
       - name: Pack progress
         id: pack
         if: always()
+        continue-on-error: true
         working-directory: tp
         run: |
-          [ -d output ] || exit 0
-          ./scripts/run-docker.sh bash -c 'mkdir -p .state && tar -C /data -cf .state/data.tar.new data && mv .state/data.tar.new .state/data.tar'
+          mkdir -p .state
+          docker exec termux-package-builder tar -C /data -cf - data > .state/data.tar.new
+          mv .state/data.tar.new .state/data.tar
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Save progress
         if: always() && steps.pack.outputs.ready == 'true'
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
@@ -142,7 +154,7 @@ jobs:
         continue-on-error: true
         run: |
           cd tp
-          files=$(ls output/*.deb bootstrap-aarch64.zip 2>/dev/null)
+          files=$(ls output/*.deb output/bootstrap-aarch64.zip 2>/dev/null)
           tar -cf "$GITHUB_WORKSPACE/built-packages.tar" $files
 
       - name: Keep the backup
@@ -170,8 +182,8 @@ jobs:
             return 1
           }
           # The app's bootstrap goes first: the APK build only needs this one file.
-          if [ -f ../tp/bootstrap-aarch64.zip ]; then
-            upload ../tp/bootstrap-aarch64.zip
+          if [ -f ../tp/output/bootstrap-aarch64.zip ]; then
+            upload ../tp/output/bootstrap-aarch64.zip
           fi
           mkdir new && cp ../tp/output/*.deb new/
           for f in new/*.deb; do
