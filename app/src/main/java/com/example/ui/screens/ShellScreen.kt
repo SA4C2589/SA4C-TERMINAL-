@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.shell.Distro
 import com.example.shell.InstallState
+import com.example.shell.KaliRootfsVariant
 import com.example.shell.ShellViewModel
 import com.termux.view.TerminalView
 
@@ -184,6 +185,8 @@ private fun TabsRow(vm: ShellViewModel) {
 
 @Composable
 private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
+  var showKaliVariants by remember { mutableStateOf(false) }
+
   when {
     state is InstallState.Running -> {
       Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
@@ -202,30 +205,63 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
           Text("Install failed", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
           Text(state.message, style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vm.installingDistro != null) Button(onClick = { vm.installingDistro?.let { vm.installLinux(it) } }) { Text("Retry") }
+            if (vm.installingDistro != null) {
+              Button(onClick = { vm.installLinux(vm.installingDistro!!, vm.installingVariant) }) { Text("Retry") }
+            }
             OutlinedButton(onClick = vm::dismissInstallMessage) { Text("Dismiss") }
           }
         }
       }
     }
-    vm.installedDistros.isEmpty() -> {
+    else -> {
       Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Real Linux (proot): tap to install or open", style = MaterialTheme.typography.titleSmall)
+          Text("Linux environments", style = MaterialTheme.typography.titleSmall)
+          Text("Choose a distribution to install or open. You can also launch it by typing its command in the shell.", style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            Distro.values().forEach { d ->
-              val has = d in vm.installedDistros
-              if (has) Button(onClick = { vm.openOrInstall(d) }) { Text("Open ${d.title}") }
-              else OutlinedButton(onClick = { vm.openOrInstall(d) }) { Text("Install ${d.title}") }
+            Distro.values().forEach { distro ->
+              val installed = distro in vm.installedDistros
+              if (distro == Distro.KALI) {
+                OutlinedButton(onClick = { showKaliVariants = true }) {
+                  Text(if (installed) "Kali options" else "Install Kali")
+                }
+              } else if (installed) {
+                Button(onClick = { vm.openOrInstall(distro) }) { Text("Open ${distro.title}") }
+              } else {
+                OutlinedButton(onClick = { vm.openOrInstall(distro) }) { Text("Install ${distro.title}") }
+              }
             }
           }
-          Text(
-            "Ubuntu and Kali use apt; Alpine uses apk. In any tab: pkg install <name>, pkg use <distro>. Kali needs ~2.5 GB free.",
-            style = MaterialTheme.typography.bodySmall,
-          )
+          Text("Ubuntu and Debian use apt; Alpine uses apk. Use pkg update, pkg install <package>, or pkg use <distro>.", style = MaterialTheme.typography.bodySmall)
         }
       }
     }
+  }
+
+  if (showKaliVariants) {
+    AlertDialog(
+      onDismissRequest = { showKaliVariants = false },
+      title = { Text("Choose Kali installation") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          KaliRootfsVariant.values().forEach { variant ->
+            OutlinedButton(
+              onClick = {
+                showKaliVariants = false
+                vm.openOrInstall(Distro.KALI, variant)
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              val installed = vm.installer.isInstalled(Distro.KALI, variant)
+              Text("${if (installed) "Open" else "Install"} ${variant.title} • need about ${variant.minFreeMb / 1000} GB free")
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showKaliVariants = false }) { Text("Cancel") }
+      },
+    )
   }
 }
 
@@ -235,20 +271,18 @@ private val commands =
     "sa4c-help",
     "pkg update",
     "pkg install python3 git curl",
-    "pkg install nmap",
     "pkg search ",
     "pkg use kali",
     "kali",
     "alpine",
     "ubuntu",
-    "apt update && apt install -y metasploit-framework",
     "exit",
     "clear",
   )
 
 // With the native bootstrap, `pkg` is Termux's own and Linux distros use `sa4c-pkg`.
 private val nativeCommands =
-  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "sa4c-pkg install nmap", "exit", "clear")
+  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
