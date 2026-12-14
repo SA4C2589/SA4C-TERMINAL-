@@ -16,6 +16,10 @@ on:
           - debug
           - release
 
+concurrency:
+  group: sa4c-terminal-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     name: Assemble SA4C-TERMINAL APK
