@@ -5,6 +5,7 @@ import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.util.zip.GZIPInputStream
 
 /** Platform-specific filesystem operations that plain java.io cannot do on Android (API 24+). */
@@ -35,6 +36,9 @@ object TarGz {
     stripComponents: Int = 0,
     decompress: (InputStream) -> InputStream = { GZIPInputStream(it, 64 * 1024) },
     shouldContinue: () -> Boolean = { true },
+    maxEntries: Int = 1_000_000,
+    maxEntryBytes: Long = 16L * 1024L * 1024L * 1024L,
+    maxExpandedBytes: Long = 64L * 1024L * 1024L * 1024L,
   ): ExtractResult {
     destDir.mkdirs()
     val root = destDir.canonicalFile
@@ -44,6 +48,8 @@ object TarGz {
     var dirs = 0
     var links = 0
     var skipped = 0
+    var entryCount = 0
+    var expandedBytes = 0L
     var longName: String? = null
     var longLink: String? = null
     var paxName: String? = null
@@ -53,10 +59,18 @@ object TarGz {
     while (shouldContinue()) {
       if (!readBlock(tar, header)) break
       if (header.all { it == 0.toByte() }) break // end-of-archive marker
+      if (!InstallSafety.isValidTarHeaderChecksum(header)) {
+        throw IOException("Invalid tar header checksum.")
+      }
+      entryCount++
+      if (entryCount > maxEntries) throw IOException("Archive contains too many entries.")
 
       val type = header[156].toInt().toChar()
       var size = parseNumeric(header, 124, 12)
       if (paxSize >= 0 && (type == '0' || type == '\u0000')) size = paxSize
+      if (size < 0L || size > maxEntryBytes) throw IOException("Archive entry size is invalid or exceeds the safety limit.")
+      if (expandedBytes > maxExpandedBytes - size) throw IOException("Archive exceeds the expanded-size safety limit.")
+      expandedBytes += size
 
       when (type) {
         'L' -> {
@@ -88,6 +102,9 @@ object TarGz {
       paxLink = null
       paxSize = -1L
 
+      if (!InstallSafety.isSafeArchiveEntry(name)) {
+        throw IOException("Archive contains an absolute or traversing path.")
+      }
       name = stripPath(name, stripComponents)
       if (name.isEmpty() || name == ".") {
         skipFully(tar, padded(size))
@@ -119,7 +136,13 @@ object TarGz {
         }
         '1' -> {
           val src = File(root, stripPath(linkName, stripComponents))
-          if (prepareParent(root, target, fs) && isInside(root, src) && src.isFile) {
+          if (InstallSafety.isSafeArchiveEntry(linkName) &&
+            prepareParent(root, target, fs) &&
+            isInside(root, src) &&
+            src.canonicalFile.toPath().startsWith(root.toPath()) &&
+            fs.readlink(src) == null &&
+            src.isFile
+          ) {
             src.copyTo(target, overwrite = true)
             fs.chmod(target, mode or 0x180)
             files++
@@ -215,6 +238,9 @@ object TarGz {
   }
 
   private fun readString(input: InputStream, size: Long, trim: Boolean = true): String {
+    if (size < 0L || size > 1024L * 1024L) {
+      throw IOException("Tar metadata entry exceeds the 1 MiB safety limit.")
+    }
     val bos = ByteArrayOutputStream()
     var left = size
     val buf = ByteArray(4096)
