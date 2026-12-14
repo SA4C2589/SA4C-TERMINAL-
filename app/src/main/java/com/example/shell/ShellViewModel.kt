@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Owns the real PTY shell sessions (Termux terminal-emulator engine), the toggle state of the
+ * Owns the real PTY shell sessions, the toggle state of the
  * Ctrl/Alt extra keys and the Linux installer.
  */
 class ShellViewModel(application: Application) : AndroidViewModel(application) {
@@ -257,7 +257,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     fontSp = (fontSp + delta).coerceIn(8, 30)
   }
 
-  // ---- colour themes (Termux:Styling) and shortcuts (Termux:Widget style) ---------------------
+  // ---- colour themes and shortcuts -----------------------------------------------------------
 
   val themes: List<String> by lazy {
     ctx.assets.list("colors").orEmpty().map { it.removeSuffix(".properties") }.sorted()
@@ -281,7 +281,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     activeView?.invalidate()
   }
 
-  /** Scripts in ~/.shortcuts, like Termux:Widget. */
+  /** User scripts stored in ~/.shortcuts. */
   fun shortcuts(): List<String> =
     File(installer.homeDir, ".shortcuts").listFiles { f -> f.isFile }.orEmpty().map { it.name }.sorted()
 
