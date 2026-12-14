@@ -41,8 +41,28 @@ jobs:
           URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
           sed -i "s|\"deb https://packages-cf.termux.dev/apt/termux-main/ stable main\"|\"deb [trusted=yes] $URL ./\"|" packages/apt/build.sh
           grep -qF "$URL" packages/apt/build.sh
+          # One flaky download of an optional tool must not throw away hours of building.
+          OPTIONAL=" ed debianutils dos2unix inetutils lsof nano net-tools patch unzip termux-services tsu "
+          sed -i "s#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || return \$?#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || { case \"$OPTIONAL\" in *\" \$package_name \"*) echo \"::warning::skipped optional package \$package_name\" ;; *) return 1 ;; esac; }#" scripts/build-bootstraps.sh
+          grep -q "skipped optional package" scripts/build-bootstraps.sh
           # upstream passes an unset variable to the second stage
           sed -i 's|add_termux_bootstrap_second_stage_files "$package_arch"|add_termux_bootstrap_second_stage_files "$TERMUX_ARCH"|' scripts/build-bootstraps.sh
+
+      # nano-editor.org often times out from GitHub runners. Take the same tarball from a GNU
+      # mirror (the recipe's SHA256 still has to match); with no mirror, leave nano out.
+      - name: Use a reachable nano source
+        working-directory: tp
+        run: |
+          v=$(sed -n 's/^TERMUX_PKG_VERSION="\(.*\)"/\1/p' packages/nano/build.sh)
+          for base in https://ftp.gnu.org/gnu/nano https://mirrors.kernel.org/gnu/nano https://ftpmirror.gnu.org/nano; do
+            if curl -fsSL --max-time 90 -o /dev/null "$base/nano-$v.tar.xz"; then
+              sed -i "s|^TERMUX_PKG_SRCURL=.*|TERMUX_PKG_SRCURL=$base/nano-$v.tar.xz|" packages/nano/build.sh
+              echo "nano source: $base"
+              exit 0
+            fi
+          done
+          echo "::warning::nano source unreachable - building the bootstrap without nano"
+          sed -i '/PACKAGES+=("nano")/d' scripts/build-bootstraps.sh
 
       # Not termux's scripts/free-space.sh: it deletes containerd's blob store, and then
       # "docker pull" on current runners fails with "blob not found".
@@ -78,6 +98,15 @@ jobs:
           msg=$( { grep -nE 'ERROR|[Ee]rror:|FAILED|Failed to|No such file' clean.log | tail -n 15; echo '--- end of log ---'; tail -n 25 clean.log; } \
             | cut -c1-250 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=Package build failed::$msg"
+
+      - name: Keep a copy of what was built
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: built-packages
+          path: |
+            tp/output/*.deb
+            tp/bootstrap-aarch64.zip
 
       - name: Publish apt repository
         env:
