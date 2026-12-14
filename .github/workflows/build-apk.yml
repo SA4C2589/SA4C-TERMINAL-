@@ -46,7 +46,12 @@ jobs:
           gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
             || { echo "::error::SA4C native bootstrap is missing. Run 'Build SA4C native runtime packages' first."; exit 1; }
           mkdir -p /tmp/sa4c-bootstrap-check
+          unzip -t app/src/main/assets/bootstrap-aarch64.zip
           unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
+          test -x /tmp/sa4c-bootstrap-check/bin/bash || { echo "::error::Bootstrap is missing executable bash."; exit 1; }
+          test -x /tmp/sa4c-bootstrap-check/bin/sh || { echo "::error::Bootstrap is missing executable sh."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup script is missing."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
           if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
             echo "::error::Incompatible bootstrap: it contains the upstream Termux app-private path. Rebuild the bootstrap with APP_ID=com.sa4c.liton."
             exit 1
