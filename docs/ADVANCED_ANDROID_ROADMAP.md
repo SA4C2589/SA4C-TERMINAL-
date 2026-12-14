@@ -160,3 +160,12 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Tightened hard-link handling: link targets must be safe relative archive paths, remain canonically inside the extraction root, and must not resolve through an existing symbolic link.
 - Added unit coverage for checksum validation, tampered/malformed headers, and path edge cases.
 - This is a security prerequisite, not a claim that SAF backup/restore is finished. The existing shell restore helper still uses the system tar command and has not yet been replaced by a fully integrated SAF-driven transaction. Device testing and hostile archive fixture testing remain required.
+
+
+### User-reported Android startup / branding correction
+- Switched shell private-storage resolution to Android's canonical `Context.filesDir`, avoiding hand-built paths into any other package sandbox.
+- Added the branded `sa` / `SA` command wrapper for managed Linux package operations; distro-specific package managers remain the implementation underneath (apt for Debian/Ubuntu, apk for Alpine).
+- Updated command suggestions, startup aliases and quick help to present SA4C commands rather than `pkg`.
+- Made the Linux environment install panel explicitly dismissible; closing it does not trigger installation. Installation still starts only when the user taps a distro's Install action.
+- The screenshot's exact `/data/data/com.termux` failure indicates a stale/incompatible native bootstrap asset or a bundled runtime component still carrying the upstream package path. The source now uses this app's own private files directory, but the bootstrap release asset must also be rebuilt and validated for `com.sa4c.liton`; this code change alone cannot rewrite a prebuilt binary/archive. Build-time validation is added separately before a new APK is accepted.
+- No physical-device verification has been performed in this change.
