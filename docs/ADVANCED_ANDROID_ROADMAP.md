@@ -152,3 +152,11 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Disabled cancel-in-progress for this workflow so an intentional final build is not cancelled by another queued run.
 - This change prevents routine source commits from consuming the Actions runner budget. It does not itself validate Android compilation; the next intentional build remains deferred to the agreed final-build milestone.
 - SAF backup/restore picker and a fully tested archive writer remain pending; no backup/restore feature is claimed complete by this workflow change.
+
+
+### Day 10 — Tar archive extraction hardening
+- Hardened the shared tar.gz extractor before it writes archive entries: every non-empty header must pass POSIX tar checksum verification, and archive paths are rejected if absolute, parent-traversing, NUL-containing, or backslash-confusing.
+- Added configurable defensive ceilings for entry count, individual entry size, total expanded bytes, and tar metadata size. Defaults are sized for large Linux rootfs images rather than disabling substantial distro support.
+- Tightened hard-link handling: link targets must be safe relative archive paths, remain canonically inside the extraction root, and must not resolve through an existing symbolic link.
+- Added unit coverage for checksum validation, tampered/malformed headers, and path edge cases.
+- This is a security prerequisite, not a claim that SAF backup/restore is finished. The existing shell restore helper still uses the system tar command and has not yet been replaced by a fully integrated SAF-driven transaction. Device testing and hostile archive fixture testing remain required.
