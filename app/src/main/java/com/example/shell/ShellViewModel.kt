@@ -322,6 +322,17 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       }
   }
 
+  /** Removes only the selected app-managed Linux rootfs; shared home data is preserved. */
+  fun removeLinux(distro: Distro) {
+    if (installJob?.isActive == true) return
+    viewModelScope.launch(Dispatchers.IO) {
+      val removed = installer.rootfsDir(distro).deleteRecursively()
+      withContext(Dispatchers.Main) {
+        if (removed || !installer.rootfsDir(distro).exists()) installedDistros.remove(distro)
+      }
+    }
+  }
+
   fun cancelInstall() {
     installJob?.cancel()
     _installState.value = InstallState.Idle
