@@ -50,6 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.shell.ShellViewModel
+import com.example.ui.screens.EnvironmentManagerScreen
 import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
@@ -63,6 +64,7 @@ const val ROUTE_SHELL = "shell"
 const val ROUTE_PACKAGES = "packages"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
+const val ROUTE_ENVIRONMENTS = "environments"
 
 private data class NavDestination(
   val route: String,
@@ -217,7 +219,7 @@ fun Sa4cApp(vm: Sa4cViewModel = viewModel(), shellVm: ShellViewModel = viewModel
           Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             NavHost(navController = navController, startDestination = ROUTE_SHELL) {
               composable(ROUTE_SHELL) { ShellScreen(vm = shellVm) }
-              composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }
+              composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }\n              composable(ROUTE_ENVIRONMENTS) {\n                EnvironmentManagerScreen(vm = shellVm, onOpenShell = { navigateToRoute(ROUTE_SHELL) })\n              }
               composable(ROUTE_PACKAGES) {
                 RealPackagesScreen(vm = shellVm, onOpenShell = { navigateToRoute(ROUTE_SHELL) })
               }
