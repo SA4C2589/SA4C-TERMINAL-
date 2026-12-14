@@ -1,12 +1,13 @@
 name: Build SA4C-TERMINAL APK
 
 on:
-  push:
-    branches: [ main, master, second-edition ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
     inputs:
+      confirm_final_build:
+        description: 'Confirm that this is an intentional APK build (leave false during development)'
+        required: true
+        default: false
+        type: boolean
       build_type:
         description: 'Build variant (debug or release)'
         required: true
@@ -21,10 +22,11 @@ permissions:
 
 concurrency:
   group: sa4c-terminal-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-apk:
+    if: ${{ inputs.confirm_final_build == true }}
     name: Assemble SA4C-TERMINAL APK
     runs-on: ubuntu-latest
     env:
