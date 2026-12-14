@@ -176,7 +176,7 @@ class LinuxInstaller(private val context: Context) {
           tarball.inputStream().use { TarGz.extract(it, staging, AndroidFs, source.stripComponents, decompress, shouldContinue) }
           if (!shouldContinue()) throw IOException("Cancelled.")
           configureRootfs(distro, staging)
-          File(staging, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\\n" else "default\\n")
+          File(staging, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\n" else "default\n")
           if (!shouldContinue()) throw IOException("Cancelled.")
           InstallSafety.replaceDirectoryAtomically(staging, root, backup)
         } finally {
