@@ -12,8 +12,8 @@ object ShellEnv {
       "EXTERNAL_STORAGE",
     )
 
-  /** Native binaries are compiled for /data/data/<package>, so use that spelling of the path. */
-  fun filesDir(ctx: Context) = File("/data/data/${ctx.packageName}/files")
+  /** Resolve this app's sandbox from Android; never construct another app's private path. */
+  fun filesDir(ctx: Context) = ctx.filesDir.canonicalFile
 
   fun build(ctx: Context, native: Boolean = NativeBootstrap.isInstalled(filesDir(ctx))): Array<String> {
     val files = filesDir(ctx)
