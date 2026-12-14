@@ -87,3 +87,18 @@ Branch head audited: `d4da7b7ccc889393b40199d747033ca625368fb0`
 ## Working protocol
 
 Work incrementally. At the end of each task, report what changed, files touched, tests/build status, known limitations, and the next planned task. Continue only when the user sends “next”.
+
+## Implementation log
+
+### Day 2 — Root capability foundation
+- Added structured Root access states and a non-destructive `su -c "id -u"` probe.
+- Root is confirmed only when the authorized process exits successfully and reports effective UID 0.
+- Added explicit Standard / ADB / Root availability policy and JVM tests.
+- ADB transport and terminal command routing remain future work.
+
+### Day 3 — Permission Center
+- Added a Permission Center screen and app navigation destination.
+- Root status is refreshed on demand using an IO coroutine; the UI reports the exact probe result.
+- Standard mode is identified as the current execution context.
+- ADB is reported as not connected because an authorized ADB bridge is not implemented yet.
+- Root/ADB mode switching and command routing are intentionally not exposed as working controls until their execution paths are implemented and device-tested.
