@@ -57,6 +57,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
   var installingDistro by mutableStateOf<Distro?>(null)
+  var installingVariant by mutableStateOf(KaliRootfsVariant.MINIMAL)
   var ready by mutableStateOf(false)
   var nativeReady by mutableStateOf(false)
   var crashed by mutableStateOf(false)
@@ -94,9 +95,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
           .also { it.start() }
       ready = true
       if (sessions.isEmpty()) newSession()
-      // Like Termux, start with a small base system only; everything else is installed on demand.
-      // Without a bundled native bootstrap that base is Alpine (a few MB, needs internet once).
-      if (!nativeReady && installedDistros.isEmpty()) installLinux(Distro.ALPINE, openWhenDone = true)
     }
   }
 
@@ -296,22 +294,28 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   // ---- Linux installer --------------------------------------------------------------------------
 
   /** Opens the distro in a new tab; installs it first when missing. */
-  fun openOrInstall(distro: Distro) {
-    if (distro in installedDistros) {
-      runInNewTab(distro.id) // stays open afterwards, so an error message is not lost
+  fun openOrInstall(distro: Distro, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL) {
+    val matchingInstall = if (distro == Distro.KALI) installer.isInstalled(distro, variant) else distro in installedDistros
+    if (matchingInstall) {
+      runInNewTab(distro.id)
       return
     }
-    installLinux(distro)
+    installLinux(distro, variant)
   }
 
-  fun installLinux(distro: Distro, openWhenDone: Boolean = false) {
+  fun installLinux(
+    distro: Distro,
+    variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL,
+    openWhenDone: Boolean = false,
+  ) {
     if (installJob?.isActive == true) return
     installingDistro = distro
+    installingVariant = variant
     _installState.value = InstallState.Running("Starting", null)
     installJob =
       viewModelScope.launch(Dispatchers.IO) {
         val job = coroutineContext[Job]
-        installer.install(distro, { st -> _installState.value = st }, { job?.isActive != false })
+        installer.install(distro, variant, { st -> _installState.value = st }, { job?.isActive != false })
         if (installer.isInstalled(distro) && distro !in installedDistros) installedDistros.add(distro)
         if (openWhenDone && installer.isInstalled(distro)) withContext(Dispatchers.Main) { openOrInstall(distro) }
       }
