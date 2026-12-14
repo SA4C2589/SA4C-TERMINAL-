@@ -17,12 +17,12 @@ class NativeBootstrapTest {
   private val fs =
     object : FsOps {
       override fun symlink(target: String, link: File) {
-        Files.createSymbolicLink(link.toPath(), File(target).toPath())
+        Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(target))
       }
 
       override fun chmod(file: File, mode: Int) {}
-
-      override fun readlink(file: File): String? = null
+      override fun readlink(file: File): String? =
+        try { Files.readSymbolicLink(file.toPath()).toString() } catch (_: Exception) { null }
     }
 
   private fun zip(vararg entries: Pair<String, String>): ByteArrayInputStream {
@@ -31,15 +31,27 @@ class NativeBootstrapTest {
       entries.forEach { (name, text) ->
         z.putNextEntry(ZipEntry(name))
         z.write(text.toByteArray())
+        z.closeEntry()
       }
     }
     return ByteArrayInputStream(out.toByteArray())
   }
 
+  private fun secondStage() =
+    "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh"
+
   @Test
-  fun `unpacks files and links`() {
+  fun `unpacks bootstrap files and relative links`() {
     val dir = Files.createTempDirectory("b").toFile()
-    NativeBootstrap.unpack(zip("bin/dash" to "x", "SYMLINKS.txt" to "dash\u2190./bin/sh\n"), dir, fs)
+    NativeBootstrap.unpack(
+      zip(
+        "bin/dash" to "x",
+        secondStage() to "#!/system/bin/sh\necho setup\n",
+        "SYMLINKS.txt" to "bin/sh←dash\n",
+      ),
+      dir,
+      fs,
+    )
     assertEquals("x", File(dir, "bin/sh").readText())
   }
 
@@ -47,5 +59,17 @@ class NativeBootstrapTest {
   fun `rejects paths outside the prefix`() {
     val dir = Files.createTempDirectory("b").toFile()
     assertThrows(IOException::class.java) { NativeBootstrap.unpack(zip("../evil" to "x"), dir, fs) }
+  }
+
+  @Test
+  fun `rejects absolute symlink targets`() {
+    val dir = Files.createTempDirectory("b").toFile()
+    assertThrows(IOException::class.java) {
+      NativeBootstrap.unpack(
+        zip("bin/dash" to "x", secondStage() to "setup", "SYMLINKS.txt" to "bin/sh←/outside\n"),
+        dir,
+        fs,
+      )
+    }
   }
 }
