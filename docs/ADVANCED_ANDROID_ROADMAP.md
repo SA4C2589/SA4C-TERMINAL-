@@ -112,3 +112,10 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Remove incomplete download files after cancellation or network/write failures.
 - Added JVM tests for storage checks, SHA-256 validation, staged replacement and backup recovery.
 - Device-level install/upgrade/cancel tests and live distro mirror verification remain outstanding.
+
+### Day 5 — Linux Environment Manager UI
+- Added a dedicated Linux Environment Manager destination with per-distro installed/not-installed status.
+- Added install actions, open actions for installed environments, installation progress/status, and a cancel control.
+- Added a confirmation step before removing a distro; removal is limited to the app-managed distro rootfs and preserves the shared home directory.
+- Connected the screen to the existing ShellViewModel installer state; no new privilege escalation or device-root behavior was introduced.
+- Android UI/device smoke tests remain required; GitHub Actions result will be checked after this commit.
