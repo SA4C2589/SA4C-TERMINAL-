@@ -56,11 +56,26 @@ object InstallSafety {
     if (!target.exists() && backup.exists()) backup.renameTo(target)
   }
 
-  /** Rejects absolute archive paths and any path containing a parent-directory segment. */
+  /** Rejects absolute paths, platform-confusing separators and parent-directory traversal. */
   fun isSafeArchiveEntry(name: String): Boolean {
-    if (name.isBlank() || name.startsWith("/")) return false
-    val normalized = name.removePrefix("./")
+    if (name.isEmpty() || name.indexOf('\u0000') >= 0 || name.startsWith("/") || name.contains('\\')) return false
+    var normalized = name.trimEnd('/')
+    while (normalized.startsWith("./")) normalized = normalized.removePrefix("./")
+    if (normalized.isEmpty() || normalized == ".") return true
     return normalized.split('/').none { it == ".." }
+  }
+
+  /** Verifies the POSIX tar header checksum (checksum bytes are treated as ASCII spaces). */
+  fun isValidTarHeaderChecksum(header: ByteArray): Boolean {
+    if (header.size != 512) return false
+    val raw = String(header, 148, 8, Charsets.US_ASCII).trim(' ', '\u0000')
+    if (raw.isEmpty() || raw.any { it !in '0'..'7' }) return false
+    val expected = raw.toLongOrNull(8) ?: return false
+    var actual = 0L
+    for (i in header.indices) {
+      actual += if (i in 148..155) 32L else (header[i].toInt() and 0xFF).toLong()
+    }
+    return actual == expected
   }
 
   /** Returns the size of regular files below an app-managed environment directory. */
