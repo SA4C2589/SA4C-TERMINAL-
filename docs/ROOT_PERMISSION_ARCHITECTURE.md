@@ -12,7 +12,7 @@ SA4C must report the execution context honestly. These modes are distinct and mu
 
 Finding an executable named `su` means only that a candidate binary exists. It does not prove that the device is rooted or that this app has permission.
 
-The current probe runs the harmless identity query `su -c "id -u"` and confirms Root only when the process exits successfully and reports effective UID `0`. Results are classified as:
+The code now has an explicit Standard / ADB / Root mode model and an availability policy. Standard mode is always available; ADB is unavailable until its own transport is authorized; Root is available only after the effective-UID probe confirms UID 0. This is a policy model, not yet a user-facing mode selector.\n\nThe current probe runs the harmless identity query `su -c "id -u"` and confirms Root only when the process exits successfully and reports effective UID `0`. Results are classified as:
 
 - `SU_NOT_FOUND`
 - `AUTHORIZATION_DENIED`
