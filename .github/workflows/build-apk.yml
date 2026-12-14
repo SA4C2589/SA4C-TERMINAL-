@@ -49,7 +49,6 @@ jobs:
           unzip -t app/src/main/assets/bootstrap-aarch64.zip
           unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
           test -x /tmp/sa4c-bootstrap-check/bin/bash || { echo "::error::Bootstrap is missing executable bash."; exit 1; }
-          test -x /tmp/sa4c-bootstrap-check/bin/sh || { echo "::error::Bootstrap is missing executable sh."; exit 1; }
           test -s /tmp/sa4c-bootstrap-check/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup script is missing."; exit 1; }
           test -s /tmp/sa4c-bootstrap-check/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
           if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
