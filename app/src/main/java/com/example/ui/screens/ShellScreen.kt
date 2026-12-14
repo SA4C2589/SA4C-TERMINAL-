@@ -67,7 +67,7 @@ import com.termux.view.TerminalView
 
 private val TerminalBg = Color(0xFF0B0F14)
 
-/** Real PTY terminal (Termux emulator engine) with extra keys and a Linux/package installer. */
+/** SA4C PTY terminal with extra keys and a Linux/package installer. */
 @Composable
 fun ShellScreen(vm: ShellViewModel) {
   val installState by vm.installState.collectAsStateWithLifecycle()
@@ -281,7 +281,7 @@ private val commands =
     "clear",
   )
 
-// With the native bootstrap, `pkg` is Termux's own and Linux distros use `sa4c-pkg`.
+// With the native bootstrap, use `sa4c-pkg` for managed Linux distributions.
 private val nativeCommands =
   listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "kali --root", "exit", "clear")
 
