@@ -56,6 +56,13 @@ object InstallSafety {
     if (!target.exists() && backup.exists()) backup.renameTo(target)
   }
 
+  /** Rejects absolute archive paths and any path containing a parent-directory segment. */
+  fun isSafeArchiveEntry(name: String): Boolean {
+    if (name.isBlank() || name.startsWith("/")) return false
+    val normalized = name.removePrefix("./")
+    return normalized.split('/').none { it == ".." }
+  }
+
   /** Returns the size of regular files below an app-managed environment directory. */
   fun directorySizeBytes(root: File): Long {
     if (!root.exists() || !root.isDirectory) return 0L
