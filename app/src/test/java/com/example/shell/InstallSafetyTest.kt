@@ -53,6 +53,16 @@ class InstallSafetyTest {
     parent.deleteRecursively()
   }
   @Test
+  fun `archive entry validation rejects absolute and parent traversal paths`() {
+    assertTrue(InstallSafety.isSafeArchiveEntry("./etc/hosts"))
+    assertTrue(InstallSafety.isSafeArchiveEntry(".sa4c-installed"))
+    assertFalse(InstallSafety.isSafeArchiveEntry("/data/outside"))
+    assertFalse(InstallSafety.isSafeArchiveEntry("../outside"))
+    assertFalse(InstallSafety.isSafeArchiveEntry("etc/../../outside"))
+    assertFalse(InstallSafety.isSafeArchiveEntry(""))
+  }
+
+  @Test
   fun `directory usage counts files and returns zero for missing folders`() {
     val parent = Files.createTempDirectory("sa4c-usage").toFile()
     val root = File(parent, "ubuntu").apply { mkdirs() }
