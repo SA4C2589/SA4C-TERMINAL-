@@ -52,4 +52,17 @@ class InstallSafetyTest {
     assertFalse(backup.exists())
     parent.deleteRecursively()
   }
+  @Test
+  fun `directory usage counts files and returns zero for missing folders`() {
+    val parent = Files.createTempDirectory("sa4c-usage").toFile()
+    val root = File(parent, "ubuntu").apply { mkdirs() }
+    File(root, "one.bin").writeBytes(ByteArray(12))
+    File(root, "nested").mkdirs()
+    File(root, "nested/two.bin").writeBytes(ByteArray(7))
+
+    assertEquals(19L, InstallSafety.directorySizeBytes(root))
+    assertEquals(0L, InstallSafety.directorySizeBytes(File(parent, "missing")))
+    parent.deleteRecursively()
+  }
+
 }
