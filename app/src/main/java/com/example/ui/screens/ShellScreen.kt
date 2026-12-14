@@ -187,6 +187,7 @@ private fun TabsRow(vm: ShellViewModel) {
 @Composable
 private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
   var showKaliVariants by remember { mutableStateOf(false) }
+  var showEnvironmentBanner by remember { mutableStateOf(true) }
 
   when {
     state is InstallState.Running -> {
@@ -215,9 +216,12 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
       }
     }
     else -> {
-      Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+      if (showEnvironmentBanner) Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Linux environments", style = MaterialTheme.typography.titleSmall)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("Linux environments", style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Filled.Close, contentDescription = "Close Linux environments panel", modifier = Modifier.clickable { showEnvironmentBanner = false }.padding(6.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
           Text("Choose a distribution to install or open. You can also launch it by typing its command in the shell.", style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             Distro.values().forEach { distro ->
@@ -233,7 +237,7 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
               }
             }
           }
-          Text("Ubuntu and Debian use apt; Alpine uses apk. Use pkg update, pkg install <package>, or pkg use <distro>.", style = MaterialTheme.typography.bodySmall)
+          Text("SA4C command: sa update | sa install <package> | sa use <distro>. Ubuntu/Debian use apt internally; Alpine uses apk.", style = MaterialTheme.typography.bodySmall)
         }
       }
     }
@@ -270,10 +274,10 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
 private val commands =
   listOf(
     "sa4c-help",
-    "pkg update",
-    "pkg install python3 git curl",
-    "pkg search ",
-    "pkg use kali",
+    "sa update",
+    "sa install python3 git curl",
+    "sa search ",
+    "sa use kali",
     "kali",
     "ns",
     "kali --root",
@@ -285,7 +289,7 @@ private val commands =
 
 // With the native bootstrap, use `sa4c-pkg` for managed Linux distributions.
 private val nativeCommands =
-  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "ns", "kali --root", "sa4c-pkg update", "sa4c-pkg use kali", "exit", "clear")
+  listOf("sa4c-help", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
