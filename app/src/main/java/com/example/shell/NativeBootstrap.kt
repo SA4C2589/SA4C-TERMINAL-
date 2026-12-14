@@ -44,7 +44,7 @@ object NativeBootstrap {
         val entry = zip.nextEntry ?: break
         if (++entries > MAX_ENTRIES) throw IOException("Bootstrap contains too many entries")
         if (entry.name == "SYMLINKS.txt") {
-          val data = zip.readBytes()
+          val data = zip.readNBytes(16 * 1024 * 1024 + 1)
           if (data.size > 16 * 1024 * 1024) throw IOException("Bootstrap symlink table is too large")
           data.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split("\u2190")
@@ -84,7 +84,7 @@ object NativeBootstrap {
       val resolved = File(parent, target).canonicalFile
       if (resolved != root && !resolved.path.startsWith(root.path + File.separator)) throw IOException("Bootstrap symlink escapes its prefix")
       val link = File(root, name)
-      if (link.exists() || java.nio.file.Files.isSymbolicLink(link.toPath())) throw IOException("Symlink collides with an existing entry")
+      if (link.exists() || fs.readlink(link) != null) throw IOException("Symlink collides with an existing entry")
       if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create symlink parent")
       fs.symlink(target, link)
     }
