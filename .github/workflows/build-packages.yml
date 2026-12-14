@@ -72,7 +72,26 @@ jobs:
           sudo docker image prune -af
           df -h /
 
+      # Resume support: finished packages (their .deb files and the build prefix with its
+      # "already built" markers) are cached even when a run fails, so the next run skips them.
+      - name: Restore progress of earlier runs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            tp/output
+            tp/.state
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
+
+      - name: Unpack progress into the build container
+        working-directory: tp
+        run: |
+          [ -f .state/data.tar ] || { echo "No earlier progress - full build."; exit 0; }
+          ./scripts/run-docker.sh bash -c 'tar -C /data --no-overwrite-dir -xf .state/data.tar || { rm -rf /data/data/.built-packages output; exit 1; }' \
+            || echo "::warning::Could not restore earlier progress - building from the start."
+
       - name: Build
+        timeout-minutes: 300 # leaves time to save progress before the job limit
         working-directory: tp
         env:
           PACKAGES: ${{ inputs.packages }}
@@ -88,6 +107,24 @@ jobs:
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
           fi
 
+      - name: Pack progress
+        id: pack
+        if: always()
+        working-directory: tp
+        run: |
+          [ -d output ] || exit 0
+          ./scripts/run-docker.sh bash -c 'mkdir -p .state && tar -C /data -cf .state/data.tar.new data && mv .state/data.tar.new .state/data.tar'
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Save progress
+        if: always() && steps.pack.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            tp/output
+            tp/.state
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       # Annotations can be read on the run page without opening the full log.
       - name: Show why it failed
         if: failure()
@@ -99,14 +136,21 @@ jobs:
             | cut -c1-250 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=Package build failed::$msg"
 
-      - name: Keep a copy of what was built
-        if: success()
+      # One tar file, because Debian version strings contain ":" which artifacts reject.
+      # A backup must never stop the publish step, hence continue-on-error.
+      - name: Pack a backup of what was built
+        continue-on-error: true
+        run: |
+          cd tp
+          files=$(ls output/*.deb bootstrap-aarch64.zip 2>/dev/null)
+          tar -cf "$GITHUB_WORKSPACE/built-packages.tar" $files
+
+      - name: Keep the backup
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: built-packages
-          path: |
-            tp/output/*.deb
-            tp/bootstrap-aarch64.zip
+          path: built-packages.tar
 
       - name: Publish apt repository
         env:
@@ -118,16 +162,25 @@ jobs:
           if gh release view "$TAG" --json assets -q '.assets[].name' | grep -q '\.deb$'; then
             gh release download "$TAG" -p '*.deb'
           fi
+          upload() {
+            for try in 1 2 3 4 5; do
+              gh release upload "$TAG" "$@" --clobber && return 0
+              sleep $((try * 30))
+            done
+            return 1
+          }
+          # The app's bootstrap goes first: the APK build only needs this one file.
+          if [ -f ../tp/bootstrap-aarch64.zip ]; then
+            upload ../tp/bootstrap-aarch64.zip
+          fi
           mkdir new && cp ../tp/output/*.deb new/
           for f in new/*.deb; do
-            n=$(basename "$f" | tr ':~' '..')   # GitHub renames these characters in asset names
+            # GitHub renames unusual characters in asset names, so the index must not contain them.
+            n=$(basename "$f" | sed 's/[^A-Za-z0-9._-]/./g')
             mv "$f" "$n"
-            gh release upload "$TAG" "$n" --clobber
+            upload "$n"
           done
           rmdir new
           dpkg-scanpackages --multiversion . /dev/null > Packages
           gzip -9kf Packages
-          gh release upload "$TAG" Packages Packages.gz --clobber
-          if [ -f ../tp/bootstrap-aarch64.zip ]; then
-            gh release upload "$TAG" ../tp/bootstrap-aarch64.zip --clobber
-          fi
+          upload Packages Packages.gz
