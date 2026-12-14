@@ -169,3 +169,12 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Made the Linux environment install panel explicitly dismissible; closing it does not trigger installation. Installation still starts only when the user taps a distro's Install action.
 - The screenshot's exact `/data/data/com.termux` failure indicates a stale/incompatible native bootstrap asset or a bundled runtime component still carrying the upstream package path. The source now uses this app's own private files directory, but the bootstrap release asset must also be rebuilt and validated for `com.sa4c.liton`; this code change alone cannot rewrite a prebuilt binary/archive. Build-time validation is added separately before a new APK is accepted.
 - No physical-device verification has been performed in this change.
+
+
+### Native bootstrap hardening follow-up
+- Replaced unbounded SYMLINKS.txt extraction with a bounded reader (16 MiB maximum), compatible with the app's minimum Android API level.
+- Added rejection of absolute, NUL-containing, blank and duplicate symlink records, and use the filesystem abstraction when checking link collisions.
+- Expanded NativeBootstrapTest fixtures to include the required second-stage script and a valid relative symlink; added a malicious absolute-target case.
+- Strengthened APK packaging gates: ZIP CRC/integrity is checked, executable Bash and sh, second-stage setup script and symlink metadata must exist before packaging. The app still installs the bundled archive automatically on first launch when the asset is present, then starts the interactive Bash PTY.
+- Important architecture note: the native package builder still derives packages from the pinned upstream Termux package build system with the SA4C application ID substituted. This provides a mature Android-compatible package ecosystem, but it is not yet an independently maintained SA4C package source/fork. Internal upstream path names and library identifiers remain in the runtime; they must not appear as SA4C user-facing branding. A truly independent SA4C package source requires a maintained fork and reproducible source migration, not a cosmetic rename.
+- Validation status: source and tests were updated, but Gradle unit tests, bootstrap package build, Android device installation and interactive PTY execution have not yet been run. Do not mark the native bootstrap as production-verified or claim superiority over Termux until these gates pass.
