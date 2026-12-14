@@ -126,3 +126,12 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Replaced the malformed single-line text with valid Kotlin route declarations for Permission Center and Environment Manager.
 - Kept all changes on `second-edition`; `main` remains protected.
 - A fresh CI build is required to verify this correction; UI/device tests and backup/restore work remain pending.
+
+
+### Day 7 — Environment storage visibility and installer marker correction
+- Confirmed the latest Day 6 GitHub Actions workflow completed successfully on the current `second-edition` head.
+- Added an IO-thread directory-size calculation for app-managed Linux root filesystems and displayed per-distro storage usage in Environment Manager.
+- Corrected the installed-marker writer to store real newline-terminated values. The previous escaped-backslash form could make Kali's variant marker fail its equality check and trigger unnecessary reinstall attempts.
+- Added a JVM test for storage-size calculation and missing-directory behavior.
+- Backup/restore shell helpers are still not considered safe for general use: the current restore helper deletes the active rootfs before validating the archive. A staged, validated restore workflow remains pending; do not rely on the existing restore command for important data.
+- Android device-level storage/performance checks remain outstanding.
