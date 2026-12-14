@@ -317,6 +317,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         val job = coroutineContext[Job]
         installer.install(distro, variant, { st -> _installState.value = st }, { job?.isActive != false })
         if (installer.isInstalled(distro) && distro !in installedDistros) installedDistros.add(distro)
+        if (!installer.isInstalled(distro)) installedDistros.remove(distro)
         if (openWhenDone && installer.isInstalled(distro)) withContext(Dispatchers.Main) { openOrInstall(distro) }
       }
   }
