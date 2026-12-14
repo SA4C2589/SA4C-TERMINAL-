@@ -58,7 +58,11 @@ object RootBridge {
     if (direct != null) return direct
     return try {
       val proc = ProcessBuilder("/system/bin/sh", "-c", "command -v su").start()
-      waitForProcess(proc, 1500, TimeUnit.MILLISECONDS)
+      val finished = waitForProcess(proc, 1500, TimeUnit.MILLISECONDS)
+      if (!finished) {
+        forceStopProcess(proc)
+        return null
+      }
       val out = proc.inputStream.bufferedReader().readText().trim()
       if (proc.exitValue() == 0 && out.isNotBlank()) out else null
     } catch (_: Exception) {
@@ -66,7 +70,38 @@ object RootBridge {
     }
   }
 
-  fun isDeviceRooted(): Boolean = findSuBinary() != null
+  /**
+   * A su executable is only a candidate. Root is confirmed only when an authorized
+   * su session successfully reports effective UID 0. The probe is repeated on demand;
+   * authorization is never cached as permanent.
+   */
+  fun probeRootAccess(timeoutSeconds: Long = 5): RootAccessResult {
+    val suBin = findSuBinary()
+      ?: return RootAccessResult(RootAccessStatus.SU_NOT_FOUND, "No su executable was detected.")
+
+    return try {
+      val proc = ProcessBuilder(suBin, "-c", "id -u")
+        .redirectErrorStream(true)
+        .start()
+      val finished = waitForProcess(proc, timeoutSeconds, TimeUnit.SECONDS)
+      if (!finished) {
+        forceStopProcess(proc)
+        return RootAccessResult(RootAccessStatus.TIMED_OUT, "Root authorization probe timed out.")
+      }
+      val output = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+      RootAccessEvaluator.evaluate(
+        suFound = true,
+        timedOut = false,
+        exitCode = proc.exitValue(),
+        output = output,
+      )
+    } catch (e: Exception) {
+      RootAccessResult(RootAccessStatus.ERROR, e.message ?: "Root probe failed.")
+    }
+  }
+
+  /** True only after an authorized su process confirms effective UID 0. */
+  fun isDeviceRooted(): Boolean = probeRootAccess().status == RootAccessStatus.ROOT_CONFIRMED
 
   fun runRootCommand(command: String, workDir: File): Pair<Boolean, List<Pair<String, TerminalLineKind>>> {
     val suBin = findSuBinary()
@@ -79,19 +114,19 @@ object RootBridge {
       pb.redirectErrorStream(true)
       val proc = pb.start()
       val finished = waitForProcess(proc, 12, TimeUnit.SECONDS)
-      val out = proc.inputStream.bufferedReader().readLines()
       if (!finished) {
         forceStopProcess(proc)
-        false to (out.map { it to TerminalLineKind.OUTPUT } + ("su command timed out after 12s" to TerminalLineKind.WARNING))
-      } else {
-        val ok = proc.exitValue() == 0
-        val lines =
-          if (out.isEmpty()) listOf("[root exit=${proc.exitValue()}]" to if (ok) TerminalLineKind.SUCCESS else TerminalLineKind.ERROR)
-          else out.map { it to if (ok) TerminalLineKind.OUTPUT else TerminalLineKind.WARNING }
-        ok to lines
+        val out = proc.inputStream.bufferedReader().use { it.readLines() }
+        return false to (out.map { it to TerminalLineKind.OUTPUT } + ("su command timed out after 12s" to TerminalLineKind.WARNING))
       }
+      val out = proc.inputStream.bufferedReader().use { it.readLines() }
+      val ok = proc.exitValue() == 0
+      val lines =
+        if (out.isEmpty()) listOf("[root exit=${proc.exitValue()}]" to if (ok) TerminalLineKind.SUCCESS else TerminalLineKind.ERROR)
+        else out.map { it to if (ok) TerminalLineKind.OUTPUT else TerminalLineKind.WARNING }
+      ok to lines
     } catch (e: Exception) {
-      false to listOf("Root execution failed (${e.message}) — falling back to Standard Mode." to TerminalLineKind.WARNING)
+      false to listOf("Root execution failed (${e.message}) — check Root authorization." to TerminalLineKind.WARNING)
     }
   }
 }
