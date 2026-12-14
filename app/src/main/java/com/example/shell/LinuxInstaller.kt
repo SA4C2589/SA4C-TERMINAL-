@@ -28,7 +28,7 @@ sealed interface InstallState {
 class LinuxInstaller(private val context: Context) {
 
   private val filesDir: File = context.filesDir
-  val prefixDir = File(filesDir, "sa4c") // app helpers; the native Termux prefix is files/usr
+  val prefixDir = File(filesDir, "sa4c") // SA4C app helpers
   val binDir = File(prefixDir, "bin")
   private val apiDir = File(prefixDir, "api") // first in PATH: these talk to this app
   val homeDir = File(filesDir, "home")
@@ -75,7 +75,7 @@ class LinuxInstaller(private val context: Context) {
     context.assets.open("shell/mkshrc").use { src -> rc.outputStream().use { src.copyTo(it) } }
   }
 
-  /** Termux's proot from the APK assets (64-bit ARM). Replaces any older downloaded proot. */
+  /** Bundled proot runtime from the APK assets (64-bit ARM). */
   private fun installBundledProot(): Boolean {
     if ("arm64-v8a" !in Build.SUPPORTED_ABIS || "proot" !in context.assets.list("proot").orEmpty()) return false
     fun copy(asset: String, out: File) {
