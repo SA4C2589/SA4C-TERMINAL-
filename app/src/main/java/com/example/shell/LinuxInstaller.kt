@@ -269,7 +269,9 @@ class LinuxInstaller(private val context: Context) {
 
   private fun download(url: String, dest: File, shouldContinue: () -> Boolean, onProgress: (Float?) -> Unit) {
     dest.parentFile?.mkdirs()
+    dest.delete()
     val c = open(url)
+    var completed = false
     try {
       val total = c.contentLengthLong
       var done = 0L
@@ -290,9 +292,11 @@ class LinuxInstaller(private val context: Context) {
           }
         }
       }
+      completed = true
       onProgress(1f)
     } finally {
       c.disconnect()
+      if (!completed) dest.delete()
     }
   }
 
