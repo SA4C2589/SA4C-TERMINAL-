@@ -61,3 +61,24 @@ object RootAccessEvaluator {
     }
   }
 }
+
+
+/** Execution contexts are explicit; ADB is unavailable until a real authorized bridge is added. */
+enum class ExecutionMode {
+  STANDARD,
+  ADB,
+  ROOT,
+}
+
+/** Central availability policy prevents PRoot or a visible su file from masquerading as Root. */
+data class ExecutionModeAvailability(
+  val rootAccess: RootAccessResult,
+  val adbAuthorized: Boolean = false,
+) {
+  fun isAvailable(mode: ExecutionMode): Boolean =
+    when (mode) {
+      ExecutionMode.STANDARD -> true
+      ExecutionMode.ADB -> adbAuthorized
+      ExecutionMode.ROOT -> rootAccess.status == RootAccessStatus.ROOT_CONFIRMED
+    }
+}
