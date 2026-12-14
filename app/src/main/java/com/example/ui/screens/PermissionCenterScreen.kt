@@ -16,7 +16,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,8 +45,6 @@ fun PermissionCenterScreen() {
       checking = false
     }
   }
-
-  LaunchedEffect(Unit) { refreshRootStatus() }
 
   val rootStatus = rootResult?.status
   val rootAvailable = rootStatus == RootAccessStatus.ROOT_CONFIRMED
@@ -89,7 +86,7 @@ fun PermissionCenterScreen() {
               Text("Checking superuser authorization…")
             }
           }
-          rootResult == null -> Text("Root status has not been checked.")
+          rootResult == null -> Text("Not checked yet. Tap Recheck to request a fresh status check through the installed superuser manager, if available.")
           else -> {
             val label = when (rootStatus) {
               RootAccessStatus.ROOT_CONFIRMED -> "ROOT CONFIRMED (UID 0)"
