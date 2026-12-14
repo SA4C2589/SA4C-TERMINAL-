@@ -5,78 +5,131 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
-/**
- * Native Termux userland (no proot). The bootstrap zip is built from termux-packages for this
- * app's own package name by .github/workflows/build-packages.yml and shipped in the APK assets.
- */
+/** SA4C native Android userland with staged installation and rollback. */
 object NativeBootstrap {
   const val ASSET = "bootstrap-aarch64.zip"
   const val ABI = "arm64-v8a"
   private const val SECOND_STAGE = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh"
+  private const val MAX_ENTRIES = 250_000
+  private const val MAX_ENTRY_BYTES = 512L * 1024 * 1024
+  private const val MAX_TOTAL_BYTES = 8L * 1024 * 1024 * 1024
 
   fun prefix(filesDir: File) = File(filesDir, "usr")
-
-  fun isInstalled(filesDir: File) = File(prefix(filesDir), ".sa4c-native").exists()
+  fun isInstalled(filesDir: File): Boolean {
+    val root = prefix(filesDir)
+    return File(root, ".sa4c-native").isFile && File(root, "bin/bash").canExecute() &&
+      File(root, "bin/sh").exists() && File(root, "etc").isDirectory
+  }
 
   private fun isExecutable(name: String) =
-    name.startsWith("bin/") || name.startsWith("libexec") || name.startsWith("lib/apt/") || name == SECOND_STAGE
+    name.startsWith("bin/") || name.startsWith("libexec") ||
+      name.startsWith("lib/apt/") || name == SECOND_STAGE
 
-  /** Unpacks a bootstrap zip into the empty directory [dest], including the links in SYMLINKS.txt. */
+  private fun safeRelative(name: String): String {
+    val clean = name.removePrefix("./")
+    if (clean.isBlank() || clean.startsWith("/") || clean.contains('\u0000') ||
+      clean.split('/').any { it == ".." || it == "." }) throw IOException("Unsafe bootstrap path")
+    return clean
+  }
+
   fun unpack(input: InputStream, dest: File, fs: FsOps) {
+    if (dest.exists() && dest.list()?.isNotEmpty() == true) throw IOException("Bootstrap staging directory is not empty")
     val root = dest.canonicalFile.apply { mkdirs() }
-    fun resolve(name: String): File {
-      val f = File(root, name.removePrefix("./")).canonicalFile
-      if (!f.path.startsWith(root.path + File.separator)) throw IOException("Unsafe path in bootstrap: $name")
-      return f
-    }
     val links = mutableListOf<Pair<String, String>>()
+    val seen = HashSet<String>()
+    var entries = 0
+    var total = 0L
     ZipInputStream(input).use { zip ->
       while (true) {
         val entry = zip.nextEntry ?: break
+        if (++entries > MAX_ENTRIES) throw IOException("Bootstrap contains too many entries")
         if (entry.name == "SYMLINKS.txt") {
-          zip.readBytes().toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
+          val data = zip.readBytes()
+          if (data.size > 16 * 1024 * 1024) throw IOException("Bootstrap symlink table is too large")
+          data.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split("\u2190")
-            if (parts.size != 2) throw IOException("Bad symlink line: $line")
-            links += parts[0] to parts[1]
+            if (parts.size != 2) throw IOException("Invalid bootstrap symlink record")
+            links += safeRelative(parts[0]) to parts[1]
           }
           continue
         }
-        val out = resolve(entry.name)
+        val rel = safeRelative(entry.name)
+        if (!seen.add(rel)) throw IOException("Duplicate bootstrap entry: $rel")
+        val out = File(root, rel).canonicalFile
+        if (out != root && !out.path.startsWith(root.path + File.separator)) throw IOException("Bootstrap path escapes staging")
         if (entry.isDirectory) {
-          out.mkdirs()
+          if (!out.mkdirs() && !out.isDirectory) throw IOException("Could not create bootstrap directory")
           continue
         }
-        out.parentFile?.mkdirs()
-        out.outputStream().use { zip.copyTo(it) }
-        fs.chmod(out, if (isExecutable(entry.name.removePrefix("./"))) 0x1C0 else 0x180) // 0700 / 0600
+        out.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("Could not create bootstrap parent") }
+        var written = 0L
+        out.outputStream().buffered().use { sink ->
+          val buffer = ByteArray(64 * 1024)
+          while (true) {
+            val n = zip.read(buffer)
+            if (n < 0) break
+            written += n
+            total += n
+            if (written > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES) throw IOException("Bootstrap size limit exceeded")
+            sink.write(buffer, 0, n)
+          }
+        }
+        fs.chmod(out, if (isExecutable(rel)) 0x1C0 else 0x180)
       }
     }
-    if (links.isEmpty()) throw IOException("Bootstrap has no SYMLINKS.txt")
-    // Links go in last so that no file above can be written through one of them.
-    for ((target, name) in links) {
-      val link = File(root, name.removePrefix("./"))
-      resolve(link.parent!!.removePrefix(root.path).trimStart('/') + "/x")
-      link.parentFile?.mkdirs()
+    if (links.isEmpty() || !seen.contains(SECOND_STAGE)) throw IOException("Bootstrap archive is incomplete")
+    for ((name, target) in links) {
+      if (target.isBlank() || target.startsWith("/") || target.contains('\u0000')) throw IOException("Unsafe bootstrap symlink target")
+      val parent = File(root, name).parentFile ?: throw IOException("Invalid symlink parent")
+      val resolved = File(parent, target).canonicalFile
+      if (resolved != root && !resolved.path.startsWith(root.path + File.separator)) throw IOException("Bootstrap symlink escapes its prefix")
+      val link = File(root, name)
+      if (link.exists() || java.nio.file.Files.isSymbolicLink(link.toPath())) throw IOException("Symlink collides with an existing entry")
+      if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create symlink parent")
       fs.symlink(target, link)
     }
   }
 
-  /** Blocking. Replaces any previous prefix, then runs Termux's second stage (package postinst). */
+  /** Never destroys the last known-good runtime if extraction or setup fails. */
   fun install(filesDir: File, input: InputStream, env: Array<String>) {
-    val staging = File(filesDir, "usr-staging")
-    val prefix = prefix(filesDir)
+    val base = filesDir.canonicalFile
+    if (!base.isDirectory && !base.mkdirs()) throw IOException("SA4C private storage is unavailable")
+    val staging = File(base, "usr-staging")
+    val prefix = prefix(base)
+    val backup = File(base, "usr-previous")
+    if (backup.exists()) throw IOException("A bootstrap recovery directory exists; recover it before reinstalling")
     staging.deleteRecursively()
-    unpack(input, staging, AndroidFs)
-    prefix.deleteRecursively()
-    if (!staging.renameTo(prefix)) throw IOException("Could not move the bootstrap into place.")
-    File(prefix, "tmp").mkdirs()
-    val log = File(filesDir, "bootstrap.log")
-    val pb = ProcessBuilder(File(prefix, SECOND_STAGE).path)
-    pb.environment().clear()
-    env.forEach { pb.environment()[it.substringBefore('=')] = it.substringAfter('=') }
-    pb.redirectErrorStream(true).redirectOutput(log)
-    val code = pb.start().waitFor()
-    if (code != 0) throw IOException("Second stage failed ($code): " + log.readText().takeLast(400))
-    File(prefix, ".sa4c-native").writeText("ok\n")
+    try {
+      unpack(input, staging, AndroidFs)
+      File(staging, "tmp").mkdirs()
+      if (prefix.exists() && !prefix.renameTo(backup)) throw IOException("Could not preserve the existing SA4C runtime")
+      if (!staging.renameTo(prefix)) {
+        if (backup.exists()) backup.renameTo(prefix)
+        throw IOException("Could not activate staged SA4C runtime")
+      }
+      val log = File(base, "bootstrap.log")
+      val processEnv = env.associate { it.substringBefore('=') to it.substringAfter('=', "") }.toMutableMap()
+      processEnv["PREFIX"] = prefix.path
+      processEnv["HOME"] = File(base, "home").apply { mkdirs() }.path
+      processEnv["TMPDIR"] = File(prefix, "tmp").path
+      val pb = ProcessBuilder(File(prefix, SECOND_STAGE).path)
+      pb.environment().clear()
+      pb.environment().putAll(processEnv)
+      pb.directory(prefix)
+      pb.redirectErrorStream(true).redirectOutput(log)
+      val code = pb.start().waitFor()
+      if (code != 0 || !File(prefix, "bin/bash").canExecute()) {
+        throw IOException("SA4C runtime setup failed ($code): " + if (log.isFile) log.readText().takeLast(1200) else "No setup log")
+      }
+      File(prefix, ".sa4c-native").writeText("SA4C-NATIVE-1\n")
+      backup.deleteRecursively()
+    } catch (e: Exception) {
+      staging.deleteRecursively()
+      if (prefix.exists() && !File(prefix, ".sa4c-native").exists()) prefix.deleteRecursively()
+      if (backup.exists() && !prefix.exists() && !backup.renameTo(prefix)) {
+        throw IOException("Setup failed and previous runtime could not be restored: ${e.message}", e)
+      }
+      throw e
+    }
   }
 }
