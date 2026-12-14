@@ -47,7 +47,7 @@ jobs:
             || { echo "::error::SA4C native bootstrap is missing. Run 'Build SA4C native runtime packages' first."; exit 1; }
           mkdir -p /tmp/sa4c-bootstrap-check
           unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
-          if grep -R -a -n -E '/data/data/com\\.termux(/|$)|/data/user/0/com\\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
+          if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
             echo "::error::Incompatible bootstrap: it contains the upstream Termux app-private path. Rebuild the bootstrap with APP_ID=com.sa4c.liton."
             exit 1
           fi
