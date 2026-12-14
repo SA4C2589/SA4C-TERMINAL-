@@ -5,7 +5,7 @@ SA4C-TERMINAL is an Android terminal and Linux workspace with a real PTY shell, 
 ## Linux environments
 
 - Install Alpine, Ubuntu 24.04, Debian 13, or Kali Linux from the Shell screen.
-- Kali offers Minimal, Nano, and Full root filesystem choices. The app checks available storage before installation.
+- Kali offers Minimal and Nano base root filesystem choices. The app checks available storage before installation.
 - Launch an installed environment from the graphical Linux controls or type its command in the shell: `alpine`, `ubuntu`, `debian`, or `kali`.
 - Package commands: `pkg update`, `pkg install <package>`, and `pkg use <distro>`.
 - Package management runs with PRoot's simulated administrator identity. Linux sessions themselves start as an unprivileged user.
