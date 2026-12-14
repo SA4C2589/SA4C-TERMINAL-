@@ -158,23 +158,32 @@ class LinuxInstaller(private val context: Context) {
         onState(InstallState.Running("Downloading ${distro.title}", 0f))
         download(source.url, tarball, shouldContinue) { onState(InstallState.Running("Downloading ${distro.title}", it)) }
         val expected = source.sha256
-        if (expected != null && sha256(tarball) != expected) {
+        if (!InstallSafety.isValidSha256(expected)) {
+          tarball.delete()
+          throw IOException("${distro.title} release did not provide a valid SHA-256 checksum; install stopped.")
+        }
+        if (sha256(tarball) != expected!!.lowercase()) {
           tarball.delete()
           throw IOException("${distro.title} checksum mismatch - download rejected.")
         }
 
         onState(InstallState.Running("Unpacking ${distro.title} (this can take a few minutes)", null))
-        root.deleteRecursively()
+        staging.deleteRecursively()
+        staging.mkdirs()
         val decompress: (java.io.InputStream) -> java.io.InputStream =
           if (source.xz) { { org.tukaani.xz.XZInputStream(it) } } else { { java.util.zip.GZIPInputStream(it, 64 * 1024) } }
-        tarball.inputStream().use { TarGz.extract(it, root, AndroidFs, source.stripComponents, decompress, shouldContinue) }
-        tarball.delete()
-        if (!shouldContinue()) {
-          root.deleteRecursively()
-          throw IOException("Cancelled.")
+        try {
+          tarball.inputStream().use { TarGz.extract(it, staging, AndroidFs, source.stripComponents, decompress, shouldContinue) }
+          if (!shouldContinue()) throw IOException("Cancelled.")
+          configureRootfs(distro, staging)
+          File(staging, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\\n" else "default\\n")
+          if (!shouldContinue()) throw IOException("Cancelled.")
+          InstallSafety.replaceDirectoryAtomically(staging, root, backup)
+        } finally {
+          tarball.delete()
+          staging.deleteRecursively()
+          InstallSafety.restoreBackupIfNeeded(root, backup)
         }
-        configureRootfs(distro, root)
-        File(root, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\n" else "default\n")
       }
       onState(InstallState.Done)
     } catch (e: Exception) {
