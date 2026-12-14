@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
-            || echo "::warning::No native bootstrap release yet - run 'Build native Termux packages' first."
+            || echo "::warning::No native bootstrap release yet - run 'Build SA4C native runtime packages' first."
 
       - name: Bundle SA4C Linux runtime (needed for Linux environments)
         run: python3 .github/fetch-proot.py
