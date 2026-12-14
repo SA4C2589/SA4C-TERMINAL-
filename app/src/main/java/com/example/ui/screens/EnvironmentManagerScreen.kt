@@ -86,7 +86,7 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
             Text("Installation in progress", style = MaterialTheme.typography.titleMedium)
             Text(state.step)
             if (state.fraction != null) {
-              LinearProgressIndicator(progress = { state.fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+              LinearProgressIndicator(progress = state.fraction.coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
               Text("${(state.fraction.coerceIn(0f, 1f) * 100).toInt()}%")
             } else {
               LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
