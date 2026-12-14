@@ -1,8 +1,16 @@
 #!/system/bin/sh
-# pkg - friendly package manager front-end (Termux-style commands).
+# pkg - friendly package manager front-end (SA4C shell commands).
 # Works with Alpine (apk), Ubuntu and Kali (apt). Choose with: pkg use <alpine|ubuntu|debian|kali>
 STATE="$SA4C_PREFIX/etc/pkg-distro"
 DISTRO="${SA4C_DISTRO:-$(cat "$STATE" 2>/dev/null)}"
+if [ -z "$DISTRO" ]; then
+  for candidate in kali ubuntu debian alpine; do
+    if [ -f "$(dirname "$SA4C_PREFIX")/distro/$candidate/.sa4c-installed" ]; then
+      DISTRO="$candidate"
+      break
+    fi
+  done
+fi
 [ -z "$DISTRO" ] && DISTRO=alpine
 
 usage() {
