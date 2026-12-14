@@ -315,46 +315,6 @@ fun WorkspaceScreen(
       }
     }
 
-    // GitHub Actions CI APK Pipeline Card
-    item {
-      Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, PhosphorEmerald.copy(alpha = 0.45f)),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(14.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = PhosphorEmerald.copy(alpha = 0.16f),
-            modifier = Modifier.size(40.dp),
-          ) {
-            Icon(
-              Icons.Default.Build,
-              contentDescription = null,
-              tint = PhosphorEmerald,
-              modifier = Modifier.padding(8.dp),
-            )
-          }
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = "GitHub Actions APK Builder Ready",
-              style = MaterialTheme.typography.titleSmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-              text = "Workflow: .github/workflows/build-apk.yml builds SA4C-TERMINAL-debug.apk & release APK on every push.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-      }
-    }
-
     // File Explorer Header
     item {
       Row(
@@ -418,8 +378,8 @@ fun WorkspaceScreen(
               imageVector = if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
               contentDescription = null,
               tint =
-                if (file.isDirectory) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.primary,
+                if (file.isDirectory) AmberRoot
+                else CyberCyan,
             )
             Column {
               Text(
@@ -537,7 +497,7 @@ fun WorkspaceScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text("Show Termux Extra Keys Bar", style = MaterialTheme.typography.bodyMedium)
+            Text("Show SA4C Extra Keys Bar", style = MaterialTheme.typography.bodyMedium)
             Switch(checked = showExtraKeys, onCheckedChange = onToggleExtraKeys)
           }
           Column {
