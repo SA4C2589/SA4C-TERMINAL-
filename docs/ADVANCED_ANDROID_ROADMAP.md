@@ -135,3 +135,12 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Added a JVM test for storage-size calculation and missing-directory behavior.
 - Backup/restore shell helpers are still not considered safe for general use: the current restore helper deletes the active rootfs before validating the archive. A staged, validated restore workflow remains pending; do not rely on the existing restore command for important data.
 - Android device-level storage/performance checks remain outstanding.
+
+
+### Day 8 — Safer Linux backup and staged restore scripts
+- Reworked the backup helper to accept only the four supported distro IDs, write to a temporary partial file, validate gzip integrity, and publish the destination only after success.
+- Documented that the backup contains the selected distro rootfs only; shared home files are intentionally excluded.
+- Reworked restore to validate gzip integrity, reject absolute/parent-traversal archive entries, require the SA4C install marker, and extract into a separate staging directory before touching the active rootfs.
+- The active rootfs is renamed to a recovery backup before activation; it is retained after success rather than automatically deleted. Failed activation attempts restore the previous directory when possible.
+- Added JVM coverage for archive entry path validation.
+- The shell helpers still depend on the distro shell having compatible `tar`, `gzip`, `awk`, and filesystem rename behavior. They have not yet been exercised on physical Android devices or with hostile archive fixtures; SAF picker integration and automated end-to-end restore tests remain future work.
