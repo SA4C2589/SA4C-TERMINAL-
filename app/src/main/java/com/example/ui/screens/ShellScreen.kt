@@ -246,6 +246,10 @@ private val commands =
     "clear",
   )
 
+// With the native bootstrap, `pkg` is Termux's own and Linux distros use `sa4c-pkg`.
+private val nativeCommands =
+  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "sa4c-pkg install nmap", "exit", "clear")
+
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
 private fun ExtraKeysRow(vm: ShellViewModel) {
@@ -281,7 +285,7 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
     )
 
   when (picker) {
-    "cmd" -> PickerDialog("Commands", commands, "", { picker = null }) { vm.sendText(it) }
+    "cmd" -> PickerDialog("Commands", if (vm.nativeReady) nativeCommands else commands, "", { picker = null }) { vm.sendText(it) }
     "linux" ->
       PickerDialog("Linux", Distro.values().map { (if (it in vm.installedDistros) "Open " else "Install ") + it.title }, "", { picker = null }) { choice ->
         Distro.values().firstOrNull { choice.endsWith(it.title) }?.let { vm.openOrInstall(it) }
