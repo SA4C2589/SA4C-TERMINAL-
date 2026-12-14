@@ -119,3 +119,10 @@ Work incrementally. At the end of each task, report what changed, files touched,
 - Added a confirmation step before removing a distro; removal is limited to the app-managed distro rootfs and preserves the shared home directory.
 - Connected the screen to the existing ShellViewModel installer state; no new privilege escalation or device-root behavior was introduced.
 - Android UI/device smoke tests remain required; GitHub Actions result will be checked after this commit.
+
+### Day 6 — CI regression correction
+- Reviewed the Day 5 GitHub Actions failure instead of assuming the build had passed.
+- The compiler pinpointed literal escaped newline characters accidentally inserted into the NavHost route declaration in `Sa4cApp.kt`.
+- Replaced the malformed single-line text with valid Kotlin route declarations for Permission Center and Environment Manager.
+- Kept all changes on `second-edition`; `main` remains protected.
+- A fresh CI build is required to verify this correction; UI/device tests and backup/restore work remain pending.
