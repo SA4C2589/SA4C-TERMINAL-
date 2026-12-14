@@ -274,6 +274,7 @@ private val commands =
     "pkg search ",
     "pkg use kali",
     "kali",
+    "kali --root",
     "alpine",
     "ubuntu",
     "exit",
@@ -282,7 +283,7 @@ private val commands =
 
 // With the native bootstrap, `pkg` is Termux's own and Linux distros use `sa4c-pkg`.
 private val nativeCommands =
-  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "exit", "clear")
+  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "kali --root", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
