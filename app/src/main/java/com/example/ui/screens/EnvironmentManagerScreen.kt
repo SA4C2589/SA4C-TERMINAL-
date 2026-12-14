@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,8 +26,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.shell.Distro
 import com.example.shell.InstallState
+import com.example.shell.InstallSafety
 import com.example.shell.ShellViewModel
 
 @Composable
@@ -49,6 +53,12 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
 
     Distro.values().forEach { distro ->
       val isInstalled = distro in installed
+      var storageBytes by remember(distro, isInstalled) { mutableStateOf<Long?>(null) }
+      LaunchedEffect(distro, isInstalled) {
+        storageBytes = if (isInstalled) {
+          withContext(Dispatchers.IO) { InstallSafety.directorySizeBytes(vm.installer.rootfsDir(distro)) }
+        } else 0L
+      }
       Card(Modifier.fillMaxWidth().testTag("environment_${distro.id}")) {
         Column(
           Modifier.fillMaxWidth().padding(16.dp),
@@ -61,6 +71,11 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
             style = MaterialTheme.typography.labelLarge,
           )
           Text("Minimum free space: about ${distro.minFreeMb} MB", style = MaterialTheme.typography.bodySmall)
+          Text(
+            if (!isInstalled) "Storage used: 0 MB"
+            else storageBytes?.let { "Storage used: ${it / (1024L * 1024L)} MB" } ?: "Calculating storage usage…",
+            style = MaterialTheme.typography.bodySmall,
+          )
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isInstalled) {
               Button(onClick = { vm.openOrInstall(distro); onOpenShell() }, enabled = !busy) {
