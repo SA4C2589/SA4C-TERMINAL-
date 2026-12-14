@@ -723,9 +723,10 @@ private fun TerminalOutputPane(
       else session.lines.filter { it.text.contains(filterQuery, ignoreCase = true) }
     }
 
-  LaunchedEffect(session.id, displayedLines.size) {
+  val lastDisplayedLine = displayedLines.lastOrNull()
+  LaunchedEffect(session.id, displayedLines.size, lastDisplayedLine?.id, lastDisplayedLine?.text) {
     if (displayedLines.isNotEmpty()) {
-      listState.animateScrollToItem(displayedLines.lastIndex)
+      listState.scrollToItem(displayedLines.lastIndex)
     }
   }
 
