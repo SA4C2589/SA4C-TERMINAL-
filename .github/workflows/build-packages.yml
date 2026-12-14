@@ -121,8 +121,13 @@ jobs:
         working-directory: tp
         run: |
           test -s output/bootstrap-aarch64.zip || { echo "::error::Bootstrap archive was not produced."; exit 1; }
+          unzip -t output/bootstrap-aarch64.zip
           mkdir -p /tmp/sa4c-bootstrap-identity
           unzip -q output/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-identity
+          test -x /tmp/sa4c-bootstrap-identity/bin/bash || { echo "::error::Bootstrap is missing executable Bash."; exit 1; }
+          test -x /tmp/sa4c-bootstrap-identity/bin/sh || { echo "::error::Bootstrap is missing executable sh."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-identity/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup is missing."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-identity/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
           if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-identity; then
             echo "::error::Bootstrap still references the upstream Termux sandbox. Verify TERMUX_APP__PACKAGE_NAME is set to com.sa4c.liton."
             exit 1
