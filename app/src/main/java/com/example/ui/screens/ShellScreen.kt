@@ -275,6 +275,7 @@ private val commands =
     "pkg search ",
     "pkg use kali",
     "kali",
+    "ns",
     "kali --root",
     "alpine",
     "ubuntu",
@@ -284,7 +285,7 @@ private val commands =
 
 // With the native bootstrap, use `sa4c-pkg` for managed Linux distributions.
 private val nativeCommands =
-  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "kali --root", "exit", "clear")
+  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "ns", "kali --root", "sa4c-pkg update", "sa4c-pkg use kali", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
