@@ -16,7 +16,7 @@ android {
     applicationId = "com.sa4c.liton"
     minSdk = 24
     // Targets API 28 on purpose: Android 10+ forbids executing downloaded binaries (proot, Alpine
-    // userland) from app storage for apps that target API 29 or newer. Same approach as Termux.
+    // userland) from app storage for apps that target API 29 or newer. Required for the bundled Linux userland.
     targetSdk = 28
     versionCode = 1
     versionName = "1.0.0"
