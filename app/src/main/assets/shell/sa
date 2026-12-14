@@ -1,0 +1,9 @@
+#!/system/bin/sh
+# SA4C package command. Package operations run inside the selected managed Linux distro.
+# Ubuntu/Debian are backed by apt; Alpine is backed by apk.
+BASE="${SA4C_PREFIX:?SA4C_PREFIX is not set}/bin/pkg"
+if [ ! -x "$BASE" ]; then
+  echo "SA4C package manager is not installed. Restart SA4C-TERMINAL and try again." >&2
+  exit 127
+fi
+exec "$BASE" "$@"
