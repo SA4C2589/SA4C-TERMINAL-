@@ -51,8 +51,8 @@ class LinuxEnvironmentBackup(
   fun restore(distro: Distro, source: Uri) {
     val parent = File(context.filesDir, "distro").canonicalFile
     val root = checkedRootfs(distro)
-    val staging = File(parent, "${distro.id}.restore-staging")
-    val preserved = File(parent, "${distro.id}.pre-restore-backup")
+    val staging = checkedChild(parent, "${distro.id}.restore-staging")
+    val preserved = checkedChild(parent, "${distro.id}.pre-restore-backup")
     if (preserved.exists()) {
       throw IOException("A previous recovery backup already exists. Preserve it before importing another backup.")
     }
@@ -101,7 +101,7 @@ class LinuxEnvironmentBackup(
 
   fun hasPreviousBackup(distro: Distro): Boolean {
     val parent = File(context.filesDir, "distro").canonicalFile
-    val preserved = File(parent, "${distro.id}.pre-restore-backup")
+    val preserved = checkedChild(parent, "${distro.id}.pre-restore-backup")
     val canonicalPreserved = preserved.canonicalFile
     return canonicalPreserved.parentFile == parent && canonicalPreserved.isDirectory &&
       File(canonicalPreserved, ".sa4c-installed").isFile
@@ -115,7 +115,7 @@ class LinuxEnvironmentBackup(
     val parent = File(context.filesDir, "distro").canonicalFile
     val root = checkedRootfs(distro)
     val preserved = File(parent, "${distro.id}.pre-restore-backup")
-    val replaced = File(parent, "${distro.id}.replaced-import")
+    val replaced = checkedChild(parent, "${distro.id}.replaced-import")
     val canonicalPreserved = preserved.canonicalFile
     if (canonicalPreserved.parentFile != parent || !canonicalPreserved.isDirectory) {
       throw IOException("No preserved environment backup is available.")
@@ -164,11 +164,24 @@ class LinuxEnvironmentBackup(
     }
   }
 
+  private fun checkedChild(parent: File, name: String): File {
+    val child = File(parent, name)
+    if (child.canonicalFile.parentFile != parent || child.absoluteFile.toPath().normalize() != child.canonicalFile.toPath()) {
+      throw IOException("Refusing to use a backup path redirected outside the app data directory.")
+    }
+    return child
+  }
+
   private fun checkedRootfs(distro: Distro): File {
     val parent = File(context.filesDir, "distro").canonicalFile
-    val root = installer.rootfsDir(distro).canonicalFile
-    if (root.parentFile != parent || !File(root, ".sa4c-installed").isFile) {
-      throw IOException("${distro.title} is not installed as an app-managed SA4C environment.")
+    val expected = File(parent, distro.id)
+    val root = expected.canonicalFile
+    val marker = File(root, ".sa4c-installed")
+    if (root.parentFile != parent || expected.absoluteFile.toPath().normalize() != root.toPath() ||
+      AndroidFs.readlink(marker) != null || !marker.isFile ||
+      !marker.canonicalFile.toPath().startsWith(root.toPath())
+    ) {
+      throw IOException("${distro.title} is not installed as a safe app-managed SA4C environment.")
     }
     return root
   }
