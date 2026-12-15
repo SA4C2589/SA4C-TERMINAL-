@@ -57,5 +57,5 @@ and on-device execution tests pass.
 
 `ToolManagerTest` covers parsing, duplicate IDs, traversal, missing dependencies,
 permission denial, missing entrypoints, unknown tools, injected-runner delegation and
-bounded output. Tests have been added but have not been executed in this environment. The asset installer test
+bounded output. Tests cover duplicate entrypoints, empty registries, invalid categories and execution pairs, non-string metadata, minimum dependency versions, negative output limits, and the existing execution/permission cases. The Android unit-test CI job runs `:app:testDebugUnitTest`; until that job succeeds, these tests remain unverified. The asset installer test
 also depends on the Android Gradle asset merge and has not been executed.
