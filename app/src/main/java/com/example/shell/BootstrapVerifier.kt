@@ -18,7 +18,8 @@ import java.security.spec.X509EncodedKeySpec
 object BootstrapVerifier {
   private const val PUBLIC_KEY_PEM = """
 -----BEGIN PUBLIC KEY-----
-REPLACE_WITH_GENERATED_SA4C_BOOTSTRAP_PUBLIC_KEY
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwLWT6Xm8SCx1J0LdawuLhFjkWZR+
+sVDl5iz9wQ1z+0hU840qc2MKTJFlNOsWdwFA/MIDd5QBmb5xspyl+0uGcw==
 -----END PUBLIC KEY-----
 """
   private const val MAX_MANIFEST = 256 * 1024
