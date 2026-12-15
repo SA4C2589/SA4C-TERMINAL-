@@ -13,6 +13,14 @@ The Android-side manager is an initial, isolated implementation in
   terminal shell/session implementation; this package deliberately creates no shell,
   parser, dispatcher, or process of its own.
 
+## Android asset packaging
+
+The app Gradle source set now includes the repository `tools/` tree as Android assets.
+`ToolAssetInstaller` reads `registry/registry.json`, validates it, and copies only the
+registry-declared entrypoint files into the app-private `filesDir/sa4c-tools` directory.
+It returns the parsed registry JSON and canonical tools root for manager construction.
+A Robolectric test has been added for the packaged registry and declared entrypoints.
+
 ## Host setup
 
 The host should load the repository registry JSON and create the manager with:
@@ -48,4 +56,5 @@ and on-device execution tests pass.
 
 `ToolManagerTest` covers parsing, duplicate IDs, traversal, missing dependencies,
 permission denial, missing entrypoints, unknown tools, injected-runner delegation and
-bounded output. Tests have been added but have not been executed in this environment.
+bounded output. Tests have been added but have not been executed in this environment. The asset installer test
+also depends on the Android Gradle asset merge and has not been executed.
