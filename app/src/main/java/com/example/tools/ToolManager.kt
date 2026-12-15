@@ -29,12 +29,17 @@ class ToolManager(
   private val commandAvailable: (String) -> Boolean,
   private val permissionGate: ToolPermissionGate,
   private val runner: ToolCommandRunner,
+  private val commandVersionAvailable: (String, String) -> Boolean = { _, _ -> false },
   private val outputLimitChars: Int = 64 * 1024,
 ) {
   private val registry: ToolRegistry = try {
     ToolRegistryParser.parse(registryJson)
   } catch (e: Exception) {
     throw RegistryException(e.message ?: "Registry invalid")
+  }
+
+  init {
+    require(outputLimitChars >= 0) { "outputLimitChars must not be negative" }
   }
 
   fun listTools(): List<ToolDefinition> = registry.tools
@@ -52,12 +57,17 @@ class ToolManager(
     if (!entry.path.startsWith(root.path + File.separator) || !entry.isFile) {
       return failure(ToolErrorCode.ENTRYPOINT_MISSING, "Tool entrypoint is missing or outside tools root")
     }
-    val missing = tool.requirements.filter { it.type == "command" && !commandAvailable(it.name) }
-    if (missing.isNotEmpty()) {
-      return failure(ToolErrorCode.DEPENDENCY_MISSING, "Missing command: ${missing.joinToString { it.name }}")
-    }
     if (tool.requirements.any { it.type != "command" }) {
       return failure(ToolErrorCode.DEPENDENCY_MISSING, "Unsupported dependency requirement type")
+    }
+    val missing = tool.requirements.filter { requirement ->
+      !commandAvailable(requirement.name) ||
+        (requirement.minimumVersion != null &&
+          !commandVersionAvailable(requirement.name, requirement.minimumVersion))
+    }
+    if (missing.isNotEmpty()) {
+      return failure(ToolErrorCode.DEPENDENCY_MISSING,
+        "Missing or insufficient command: ${missing.joinToString { it.name }}")
     }
     if (!permissionGate.isAllowed(tool)) {
       return failure(ToolErrorCode.PERMISSION_DENIED, "Permission not granted for ${tool.id}")
