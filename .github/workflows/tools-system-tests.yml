@@ -24,9 +24,13 @@ concurrency:
 
 jobs:
   standalone-tools:
-    name: Run standalone Tools System test suite
+    name: Standalone tools tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.12", "3.13"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,27 +38,27 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Verify shell and Python versions
         run: |
-          sh --version 2>/dev/null || true
           python3 --version
+          command -v sh
 
       - name: Run all standalone Tools System tests
         shell: bash
         run: |
           set +e
-          sh tools/tests/run-all-tests.sh 2>&1 | tee tools-system-test-report.log
+          sh tools/tests/run-all-tests.sh 2>&1 | tee "tools-system-test-report-${{ matrix.python-version }}.log"
           test_status=${PIPESTATUS[0]}
-          printf '\nExit status: %s\n' "$test_status" | tee -a tools-system-test-report.log
+          printf '\nExit status: %s\n' "$test_status" | tee -a "tools-system-test-report-${{ matrix.python-version }}.log"
           exit "$test_status"
 
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sa4c-tools-system-test-report
-          path: tools-system-test-report.log
+          name: sa4c-tools-system-test-report-python-${{ matrix.python-version }}
+          path: tools-system-test-report-${{ matrix.python-version }}.log
           if-no-files-found: warn
           retention-days: 14
