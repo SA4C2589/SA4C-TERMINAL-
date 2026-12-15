@@ -13,6 +13,18 @@
       "requirements": [{"type": "command", "name": "go", "minimum_version": null}],
       "permissions": {"network": "not-requested-by-wrapper", "filesystem": "read-target-and-go-workspace", "elevation": "never"},
       "status": {"distribution": "repository", "integration": "standalone", "test_status": "mock-wrapper-tests-passed"}
+    },
+    {
+      "id": "sa4c.environment.report",
+      "name": "Environment Report",
+      "description": "Read-only diagnostic report for runtime platform and selected dependency availability.",
+      "version": "1.0.0",
+      "category": "environment",
+      "entrypoint": "environment/env-report.sh",
+      "execution": {"interface": "posix-shell", "command": "sh"},
+      "requirements": [{"type": "command", "name": "sh", "minimum_version": null}],
+      "permissions": {"network": "none", "filesystem": "read-current-directory-and-platform-metadata", "elevation": "never"},
+      "status": {"distribution": "repository", "integration": "standalone", "test_status": "smoke-tests-pending"}
     }
   ]
 }
