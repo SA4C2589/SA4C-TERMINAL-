@@ -22,7 +22,7 @@ Lists names and basic entry types (file, directory, symlink, other). Symbolic li
 - Rejects a symbolic link as the target directory and rejects non-directories.
 - Opens the directory read-only; uses no-follow and directory flags where supported and verifies file identity after opening.
 - Does not recurse, read file contents, or modify entries.
-- Listing is bounded to at most 500 displayed entries.
+- Scans at most 5,000 entries and displays at most 500. If the scan limit is reached, the report explicitly says the remaining entries were not examined.
 
 ## Limitations
 
@@ -33,4 +33,4 @@ Lists names and basic entry types (file, directory, symlink, other). Symbolic li
 
 ## Tests
 
-Run `sh tools/tests/test-dir-list.sh`. Tests cover sorted listing, entry classification, truncation, symlink target rejection, file target rejection, and invalid limits.
+Run `sh tools/tests/test-dir-list.sh`. Tests cover sorted listing, entry classification, output and scan bounds, symlink target rejection, file target rejection, and invalid limits.
