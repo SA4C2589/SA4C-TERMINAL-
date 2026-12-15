@@ -1,0 +1,36 @@
+#!/system/bin/sh
+# Host/CI regression test for the SA4C Linux rootfs backup and restore scripts.
+set -eu
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/../../app/src/main/assets/shell" && pwd)"
+BACKUP_SCRIPT="$SCRIPT_DIR/sa4c-backup"
+RESTORE_SCRIPT="$SCRIPT_DIR/sa4c-restore"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+export SA4C_PREFIX="$TMP/private/usr"
+export HOME="$TMP/home"
+mkdir -p "$SA4C_PREFIX" "$HOME" "$TMP/private/distro/debian/etc"
+ROOT="$TMP/private/distro/debian"
+printf 'installed\n' > "$ROOT/.sa4c-installed"
+printf 'original-config\n' > "$ROOT/etc/sa4c.conf"
+
+# Backup must create a complete gzip archive outside the rootfs.
+sh "$BACKUP_SCRIPT" debian "$TMP/debian.tar.gz"
+gzip -t "$TMP/debian.tar.gz"
+tar -tzf "$TMP/debian.tar.gz" | grep -qx './.sa4c-installed'
+
+# Restore must replace the environment while preserving the previous rootfs.
+printf 'modified-config\n' > "$ROOT/etc/sa4c.conf"
+sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz"
+grep -qx 'original-config' "$ROOT/etc/sa4c.conf"
+grep -qx 'modified-config' "$TMP/private/distro/debian.pre-restore-backup/etc/sa4c.conf"
+
+# A corrupt archive must be rejected without changing the active environment.
+rm -rf "$TMP/private/distro/debian.pre-restore-backup"
+printf 'not-a-gzip-archive\n' > "$TMP/corrupt.tar.gz"
+if sh "$RESTORE_SCRIPT" debian "$TMP/corrupt.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: corrupt archive was accepted" >&2
+  exit 1
+fi
+grep -qx 'original-config' "$ROOT/etc/sa4c.conf"
+
+echo "PASS: backup/restore round-trip, previous-rootfs preservation, and corrupt-archive rejection"
