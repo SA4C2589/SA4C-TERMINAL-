@@ -69,6 +69,6 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 ## Verified status
 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
-- Environment Report: standalone; shell syntax and smoke tests must be run before claiming verified.
-- Registry: schema/catalog and a metadata validation test have been added; validation has not yet been run from a full repository checkout.
+- Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
+- Registry: metadata validation passed for both catalog entries in a local test harness. Full checkout execution and negative-case tests remain pending.
 - Android Tool Manager and app-side adapter: planned, not implemented. No tool is currently marked integrated.
