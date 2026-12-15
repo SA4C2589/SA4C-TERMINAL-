@@ -12,12 +12,6 @@ on:
       - second-edition
     paths:
       - "tools/**"
-      - "app/src/main/java/com/example/tools/**"
-      - "app/src/test/java/com/example/tools/**"
-      - "app/build.gradle.kts"
-      - "gradle/**"
-      - "gradlew"
-      - "settings.gradle.kts"
       - ".github/workflows/tools-system-tests.yml"
   workflow_dispatch:
 
