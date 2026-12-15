@@ -23,7 +23,7 @@ From the repository root:
 ## Interpretation
 - Android and PRoot markers are hints only. Their absence does not prove the
   runtime is not Android/PRoot, and their presence is not a full certification.
-- Filesystem capability results describe the current Python/OS process only.
+- Filesystem capability results describe the current Python/OS process only. The `symlink_open_no_follow` probe attempts a real symlink open with `O_NOFOLLOW`: `supported` means the link was rejected with the expected loop error, `followed` means the platform followed it despite the flag, `blocked` means it failed for another reason, and `unsupported` means the operation could not be exercised.
 - `supported` means the local probe succeeded; `unsupported` means the
   operation was unavailable or rejected; `unknown` means it could not be
   established.
@@ -34,5 +34,5 @@ Run:
 
     python3 tools/tests/test-runtime-compat-report.py
 
-The tests validate marker handling, privacy of marker values, and report shape.
+The tests validate marker handling, privacy of marker values, report shape, and presence of the no-follow symlink capability result.
 They do not emulate Android, PRoot, or device-specific filesystem behavior.
