@@ -11,7 +11,8 @@ else
   printf '%s\n' 'Kernel / userspace: uname unavailable'
 fi
 
-SHELL_NAME=${SHELL##*/}
+SHELL_VALUE=${SHELL:-unknown}
+SHELL_NAME=${SHELL_VALUE##*/}
 [ -n "$SHELL_NAME" ] || SHELL_NAME=unknown
 printf 'Shell: %s\n' "$SHELL_NAME"
 printf '%s\n' 'Current directory: not disclosed'
