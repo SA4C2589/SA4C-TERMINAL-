@@ -14,4 +14,7 @@ printf '%s\n' "$OUTPUT" | grep -q 'intentionally omits environment variables'
 case "$OUTPUT" in
   *"$TMP"*) echo "FAIL: environment report exposed a private path" >&2; exit 1 ;;
 esac
+NO_SHELL_OUTPUT=$(cd "$TMP" && (unset SHELL; sh "$TOOL"))
+printf '%s\n' "$NO_SHELL_OUTPUT" | grep -q '^Shell: unknownprintf '%s\n' 'PASS: environment report smoke and privacy tests'
+
 printf '%s\n' 'PASS: environment report smoke and privacy tests'
