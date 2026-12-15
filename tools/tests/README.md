@@ -13,14 +13,15 @@ The runner executes the checks in this order and stops at the first failure:
 1. Registry metadata validation
 2. Registry positive/negative contract tests
 3. Environment Report smoke tests
-4. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
-5. JSON Utility tests
-6. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
-7. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
-8. Read-only File Name Search tests (case-insensitive matching, bounded results, symlink classification, non-recursive behavior)
-9. Read-only File Extension Analyzer tests (extension grouping, case normalization, dotfiles, symlink exclusion, non-recursion)
-10. Read-only File Size Analyzer tests (size ordering, byte totals, bounded results, symlink exclusion, non-recursion)
-11. Read-only Permission Auditor tests (permission reporting, writable-bit detection, symlink handling, non-recursion)
+5. Runtime Compatibility Probe tests (marker handling, privacy, capability report shape)
+5. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
+6. JSON Utility tests
+7. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
+8. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
+9. Read-only File Name Search tests (case-insensitive matching, bounded results, symlink classification, non-recursive behavior)
+10. Read-only File Extension Analyzer tests (extension grouping, case normalization, dotfiles, symlink exclusion, non-recursion)
+11. Read-only File Size Analyzer tests (size ordering, byte totals, bounded results, symlink exclusion, non-recursion)
+12. Read-only Permission Auditor tests (permission reporting, writable-bit detection, symlink handling, non-recursion)
 
 ## Requirements
 
