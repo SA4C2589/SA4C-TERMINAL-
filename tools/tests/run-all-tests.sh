@@ -23,6 +23,7 @@ command -v sh >/dev/null 2>&1 || {
 run_step "Registry metadata validation" python3 tools/tests/test-tool-registry.py
 run_step "Registry contract tests" python3 tools/tests/test-tool-registry-cases.py
 run_step "Environment Report" sh tools/tests/test-env-report.sh
+run_step "Runtime Compatibility Probe" python3 tools/tests/test-runtime-compat-report.py
 run_step "Go Runner" sh tools/tests/test-go-runner.sh
 run_step "JSON Utility" sh tools/tests/test-json-tool.sh
 run_step "Read-only File Inspector" sh tools/tests/test-file-inspect.sh
