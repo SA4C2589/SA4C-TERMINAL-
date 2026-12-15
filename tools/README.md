@@ -43,7 +43,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Environment report tests: sh tools/tests/test-env-report.sh
 - Go runner tests: sh tools/tests/test-go-runner.sh
 
-The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
+The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
 ## Tool implementation checklist
 
@@ -72,4 +72,4 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
 - Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
 - Registry: metadata validation passed for both catalog entries in a local test harness. Full checkout execution and negative-case tests remain pending.
-- Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The command dispatcher, registry asset packaging, and on-device execution are not yet integrated. No tool is currently marked integrated.
+- Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
