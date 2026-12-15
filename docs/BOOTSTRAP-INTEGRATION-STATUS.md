@@ -1,19 +1,9 @@
-# SA4C Bootstrap integration status
+# Bootstrap status
 
-## Added to the Android app source
+The Android app's first-run setup now supports a remote signed bootstrap when no bundled archive exists. The app checks the package ID, ECDSA manifest signature, archive size and SHA-256 before staged extraction. The configured ARM64 repository is the GitHub Pages project URL.
 
-- `BootstrapVerifier.kt` verifies the signed manifest, HTTPS source, expected application ID, archive size, and SHA-256 before an archive is made available to the extractor.
-- The verifier fails closed while its embedded public-key placeholder remains unchanged.
-- Native bootstrap failures are written to the app-private `files/bootstrap.log`; the terminal UI now shows a short SA4C-branded message instead of exposing raw exception text.
+The source archive is the user-supplied SA4C distro source with the app ID and repository URL corrected and generated public signing keys included. No private key is included.
 
-## Not yet enabled
+Remaining external setup: add the three GitHub Actions secrets from the private handoff file and enable GitHub Pages with the GitHub Actions source. Then run the manual **Build SA4C Bootstrap** workflow with `phase=base`. This package build is intentionally not triggered automatically and no APK build is run.
 
-The automatic remote bootstrap flow is not enabled. Before wiring it into first-run installation, the project still needs:
-
-1. A real HTTPS repository URL in the distro build configuration.
-2. Generated signing keys; private keys must be stored only as GitHub Actions secrets.
-3. The matching generated public key embedded in `BootstrapVerifier.kt`.
-4. A successfully built and published signed bootstrap archive and manifest.
-5. A tested connection from the verified download to the existing staged `NativeBootstrap.install` path.
-
-No APK build or GitHub Actions build was run for this change. The default `main` branch was not modified.
+The first real build still needs validation against the current upstream package-builder and bootstrap generator. A successful workflow run and a device first-install test are required before calling the bootstrap fully verified.

@@ -1,0 +1,191 @@
+name: Build SA4C Bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "Package set to build"
+        type: choice
+        default: base
+        options: [base, dev, all]
+      publish:
+        description: "Publish repository and bootstrap"
+        type: choice
+        default: pages
+        options: [pages, none]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sa4c-bootstrap-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout SA4C-TERMINAL
+        uses: actions/checkout@v4
+
+      - name: Extract the supplied SA4C distro source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sa4c-source"
+          tar -xzf sa4c-distro/source.tar.gz -C "$RUNNER_TEMP/sa4c-source"
+          test -f "$RUNNER_TEMP/sa4c-source/sa4c-distro/config/sa4c.conf"
+          echo "SA4C_DISTRO=$RUNNER_TEMP/sa4c-source/sa4c-distro" >> "$GITHUB_ENV"
+
+      - name: Validate repository configuration and signing secrets
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          BOOTSTRAP_EC_PRIVATE_KEY: ${{ secrets.BOOTSTRAP_EC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in GPG_PRIVATE_KEY GPG_KEY_ID BOOTSTRAP_EC_PRIVATE_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing Actions secret: $name. Add all three before starting the package build."
+              exit 1
+            fi
+          done
+          source "$SA4C_DISTRO/config/sa4c.conf"
+          [[ "$APP_PACKAGE" == "com.sa4c.liton" ]] || { echo "::error::APP_PACKAGE does not match the Android app"; exit 1; }
+          [[ "$REPO_URL" == "https://sa4c2589.github.io/SA4C-TERMINAL-" ]] || { echo "::error::REPO_URL is not the configured GitHub Pages URL"; exit 1; }
+          [[ -f "$SA4C_DISTRO/keys/bootstrap-ec-pub.pem" && -s "$SA4C_DISTRO/packages/sa-keyring/sa4c.gpg" ]] || { echo "::error::Public signing keys are missing"; exit 1; }
+          echo "SA4C bootstrap configuration and required secrets are present."
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Load build configuration
+        run: |
+          set -euo pipefail
+          source "$SA4C_DISTRO/config/sa4c.conf"
+          {
+            echo "ARCHS=$ARCHS"
+            echo "APP_PACKAGE=$APP_PACKAGE"
+            echo "BOOTSTRAP_EXTRA=$BOOTSTRAP_EXTRA"
+          } >> "$GITHUB_ENV"
+
+      - name: Fetch package build sources
+        run: git clone --depth 1 https://github.com/termux/termux-packages.git "$SA4C_DISTRO/termux-packages"
+
+      - name: Prepare SA4C packages and repository settings
+        run: bash "$SA4C_DISTRO/scripts/prepare.sh" "$SA4C_DISTRO/termux-packages"
+
+      - name: Build packages in the package-builder container
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: |
+          set -euo pipefail
+          sudo chown -R 1001:1001 "$SA4C_DISTRO/termux-packages"
+          docker pull ghcr.io/termux/package-builder:latest
+          docker run --rm \
+            -e PHASE -e ARCHS \
+            -v "$SA4C_DISTRO/termux-packages:/home/builder/termux-packages" \
+            -v "$SA4C_DISTRO/scripts:/sa-scripts:ro" \
+            -v "$SA4C_DISTRO/config:/sa-config:ro" \
+            -w /home/builder/termux-packages \
+            ghcr.io/termux/package-builder:latest bash /sa-scripts/build-in-container.sh
+
+      - name: Add newly built packages to the rolling pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view sa4c-package-pool >/dev/null 2>&1 || \
+            gh release create sa4c-package-pool --title "SA4C package pool" --notes "Rolling package pool used to assemble the signed SA4C apt repository."
+          find "$SA4C_DISTRO/termux-packages/output" -name '*.deb' -print0 | \
+            xargs -0 -r -n 20 gh release upload sa4c-package-pool --clobber
+
+      - name: Download the complete package pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$SA4C_DISTRO/pool-existing"
+          gh release download sa4c-package-pool --pattern '*.deb' --dir "$SA4C_DISTRO/pool-existing" || true
+
+      - name: Install repository tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils zip xz-utils
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import >/dev/null 2>&1
+
+      - name: Build signed apt repository
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          bash "$SA4C_DISTRO/scripts/make-repo.sh" \
+            "$SA4C_DISTRO/public/repo" \
+            "$SA4C_DISTRO/pool-existing" \
+            "$SA4C_DISTRO/termux-packages/output"
+
+      - name: Generate ARM64 bootstrap archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$SA4C_DISTRO/public/bootstrap"
+          cd "$SA4C_DISTRO/termux-packages"
+          for arch in $ARCHS; do
+            ./scripts/generate-bootstraps.sh \
+              --architectures "$arch" \
+              --repository "file://$SA4C_DISTRO/public/repo" \
+              --add "$BOOTSTRAP_EXTRA"
+          done
+          mv bootstrap-*.zip "$SA4C_DISTRO/public/bootstrap/"
+          test -s "$SA4C_DISTRO/public/bootstrap/bootstrap-aarch64.zip"
+
+      - name: Sign bootstrap manifest
+        env:
+          EC_KEY: ${{ secrets.BOOTSTRAP_EC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$EC_KEY" > "$RUNNER_TEMP/sa4c-bootstrap-ec.pem"
+          BOOTSTRAP_EC_KEY_FILE="$RUNNER_TEMP/sa4c-bootstrap-ec.pem" \
+            bash "$SA4C_DISTRO/scripts/sign-bootstrap.sh" "$SA4C_DISTRO/public/bootstrap"
+          rm -f "$RUNNER_TEMP/sa4c-bootstrap-ec.pem"
+
+      - name: Assemble public repository site
+        run: |
+          set -euo pipefail
+          mkdir -p "$SA4C_DISTRO/public"
+          cp -r "$SA4C_DISTRO/site/"* "$SA4C_DISTRO/public/"
+          cp "$SA4C_DISTRO/keys/bootstrap-ec-pub.pem" "$SA4C_DISTRO/public/"
+          cp "$SA4C_DISTRO/packages/sa-keyring/sa4c.gpg" "$SA4C_DISTRO/public/sa4c.gpg"
+          test -s "$SA4C_DISTRO/public/bootstrap/manifest.json"
+          test -s "$SA4C_DISTRO/public/bootstrap/manifest.sig"
+          du -sh "$SA4C_DISTRO/public" "$SA4C_DISTRO/public"/*
+
+      - name: Upload GitHub Pages artifact
+        if: inputs.publish == 'pages'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/sa4c-source/sa4c-distro/public
+
+      - name: Deploy GitHub Pages
+        if: inputs.publish == 'pages'
+        id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Upload bootstrap build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa4c-bootstrap-aarch64
+          path: ${{ runner.temp }}/sa4c-source/sa4c-distro/public/bootstrap
+          if-no-files-found: error
+          retention-days: 30
