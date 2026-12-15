@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,15 +24,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.shell.Distro
 import com.example.shell.InstallState
 import com.example.shell.InstallSafety
+import com.example.shell.LinuxEnvironmentBackup
 import com.example.shell.ShellViewModel
 
 @Composable
@@ -38,7 +44,59 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
   val installState by vm.installState.collectAsState()
   val installed = vm.installedDistros.toSet()
   var pendingRemoval by remember { mutableStateOf<Distro?>(null) }
-  val busy = installState is InstallState.Running
+  var pendingBackupDistro by remember { mutableStateOf<Distro?>(null) }
+  var backupBusy by remember { mutableStateOf(false) }
+  var backupStatus by remember { mutableStateOf<String?>(null) }
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val backupManager = remember(context, vm.installer) { LinuxEnvironmentBackup(context, vm.installer) }
+  val busy = installState is InstallState.Running || backupBusy
+
+  val exportLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/gzip"),
+  ) { uri ->
+    val distro = pendingBackupDistro
+    if (uri != null && distro != null) {
+      scope.launch {
+        backupBusy = true
+        backupStatus = "Creating ${distro.title} backup…"
+        try {
+          withContext(Dispatchers.IO) { backupManager.export(distro, uri) }
+          backupStatus = "${distro.title} backup exported successfully."
+        } catch (e: Exception) {
+          backupStatus = "Backup export failed: ${e.message ?: "unknown error"}"
+        } finally {
+          backupBusy = false
+          pendingBackupDistro = null
+        }
+      }
+    } else {
+      pendingBackupDistro = null
+    }
+  }
+
+  val importLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.OpenDocument(),
+  ) { uri ->
+    val distro = pendingBackupDistro
+    if (uri != null && distro != null) {
+      scope.launch {
+        backupBusy = true
+        backupStatus = "Validating and restoring ${distro.title}…"
+        try {
+          withContext(Dispatchers.IO) { backupManager.restore(distro, uri) }
+          backupStatus = "${distro.title} environment restored. The previous environment is preserved in app storage."
+        } catch (e: Exception) {
+          backupStatus = "Backup import failed: ${e.message ?: "unknown error"}"
+        } finally {
+          backupBusy = false
+          pendingBackupDistro = null
+        }
+      }
+    } else {
+      pendingBackupDistro = null
+    }
+  }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -49,6 +107,11 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
       "Manage isolated PRoot Linux environments. These environments do not grant Android device root access.",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       style = MaterialTheme.typography.bodyMedium,
+    )
+    Text(
+      "Backups include the selected Linux root filesystem only. Shared home files are not included.",
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      style = MaterialTheme.typography.bodySmall,
     )
 
     Distro.values().forEach { distro ->
@@ -90,6 +153,35 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
               }
             }
           }
+          if (isInstalled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              OutlinedButton(
+                onClick = {
+                  pendingBackupDistro = distro
+                  exportLauncher.launch("SA4C-${distro.id}-backup.tar.gz")
+                },
+                enabled = !busy,
+              ) { Text("Export backup") }
+              OutlinedButton(
+                onClick = {
+                  pendingBackupDistro = distro
+                  importLauncher.launch(arrayOf("*/*"))
+                },
+                enabled = !busy,
+              ) { Text("Import backup") }
+            }
+          }
+        }
+      }
+    }
+
+    if (backupBusy || backupStatus != null) {
+      Card(Modifier.fillMaxWidth().testTag("environment_backup_status")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(if (backupBusy) "Backup operation in progress" else "Backup status", style = MaterialTheme.typography.titleMedium)
+          backupStatus?.let { Text(it) }
+          if (backupBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          if (!backupBusy) OutlinedButton(onClick = { backupStatus = null }) { Text("Dismiss") }
         }
       }
     }
