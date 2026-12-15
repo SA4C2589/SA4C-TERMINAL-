@@ -102,8 +102,9 @@ class LinuxEnvironmentBackup(
   fun hasPreviousBackup(distro: Distro): Boolean {
     val parent = File(context.filesDir, "distro").canonicalFile
     val preserved = File(parent, "${distro.id}.pre-restore-backup")
-    return preserved.parentFile == parent && preserved.isDirectory &&
-      File(preserved, ".sa4c-installed").isFile
+    val canonicalPreserved = preserved.canonicalFile
+    return canonicalPreserved.parentFile == parent && canonicalPreserved.isDirectory &&
+      File(canonicalPreserved, ".sa4c-installed").isFile
   }
 
   /**
@@ -115,23 +116,24 @@ class LinuxEnvironmentBackup(
     val root = checkedRootfs(distro)
     val preserved = File(parent, "${distro.id}.pre-restore-backup")
     val replaced = File(parent, "${distro.id}.replaced-import")
-    if (preserved.parentFile != parent || !preserved.isDirectory) {
+    val canonicalPreserved = preserved.canonicalFile
+    if (canonicalPreserved.parentFile != parent || !canonicalPreserved.isDirectory) {
       throw IOException("No preserved environment backup is available.")
     }
     if (replaced.exists()) {
       throw IOException("A previous imported environment is already preserved at ${replaced.name}. Move it elsewhere before another rollback.")
     }
-    validateDistroIdentity(distro, preserved)
-    val marker = File(preserved, ".sa4c-installed")
+    validateDistroIdentity(distro, canonicalPreserved)
+    val marker = File(canonicalPreserved, ".sa4c-installed")
     if (AndroidFs.readlink(marker) != null || !marker.isFile ||
-      !marker.canonicalFile.toPath().startsWith(preserved.canonicalFile.toPath())
+      !marker.canonicalFile.toPath().startsWith(canonicalPreserved.toPath())
     ) {
       throw IOException("The preserved environment backup is not valid.")
     }
     if (!root.renameTo(replaced)) {
       throw IOException("Could not preserve the currently active environment; rollback was cancelled.")
     }
-    if (!preserved.renameTo(root)) {
+    if (!canonicalPreserved.renameTo(root)) {
       if (!replaced.renameTo(root)) {
         throw IOException("Rollback failed and the active environment could not be put back. The preserved folders were left untouched.")
       }
