@@ -131,7 +131,7 @@ object NativeBootstrap {
       pb.redirectErrorStream(true).redirectOutput(log)
       val code = pb.start().waitFor()
       if (code != 0 || !File(prefix, "bin/bash").canExecute()) {
-        throw IOException("SA4C runtime setup failed ($code): " + if (log.isFile) log.readText().takeLast(1200) else "No setup log")
+        throw IOException("SA4C runtime setup failed ($code). Diagnostic details are saved in bootstrap.log.")
       }
       File(prefix, ".sa4c-native").writeText("SA4C-NATIVE-1\n")
       backup.deleteRecursively()
