@@ -118,6 +118,37 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `extracts a valid hard link from an earlier regular file`() {
+    val data = tarGz {
+      file("top/etc/source.txt", "trusted")
+      write(header("top/etc/copy.txt", '1', 0, "top/etc/source.txt"))
+    }
+    val out = Files.createTempDirectory("tar-hardlink-valid").toFile()
+
+    val result = TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
+
+    assertEquals("trusted", File(out, "etc/copy.txt").readText())
+    assertTrue(result.files >= 2)
+  }
+
+  @Test
+  fun `skips hard links whose targets traverse outside the extraction root`() {
+    val data = tarGz {
+      file("top/safe.txt", "safe")
+      write(header("top/escape.txt", '1', 0, "../../outside.txt"))
+    }
+    val out = Files.createTempDirectory("tar-hardlink-escape").toFile()
+    val outside = File(out.parentFile, "outside.txt")
+    outside.delete()
+
+    val result = TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
+
+    assertFalse("unsafe hard-link target must not create an outside file", outside.exists())
+    assertFalse(File(out, "escape.txt").exists())
+    assertTrue("unsafe hard link should be reported as skipped", result.skipped >= 1)
+  }
+
+  @Test
   fun `rejects truncated file bodies instead of accepting partial content`() {
     val rawTar = ByteArrayOutputStream().apply {
       write(header("partial.txt", '0', 8))
