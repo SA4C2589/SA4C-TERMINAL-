@@ -25,19 +25,19 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T08 | Add resumable bootstrap/package builds: cache completed package outputs and build-prefix state between Actions runs, restore saved state before rebuilding, and save progress even after a failed run; subsequent workflow fixes move archive handling to the permitted output directory and transfer cached state through the host/container boundary. | `8b43adb26edf641dbd696419b87c73b8fd1b6236`, `844fdd163eafce72d0d58e62fd2cc94e7e3b64da` | Historical workflow diffs reviewed; Actions run/build behavior not newly executed in this review |
 | D11-T09 | Bundle the ARM64 PRoot runtime, loader and supporting libraries in app assets; install them into the private SA4C prefix and configure distro launchers to use the bundled loader/runtime instead of downloading PRoot during environment setup. | `e21bb4716d9cb37de3b2ab723007a20e93d9a322` | Historical diff and current `LinuxInstaller.kt`/`sa4c-distro` implementation inspected; Android runtime not device-tested |
 | D11-T10 | Fix terminal renderer initialization ordering: set text size before applying the optional typeface, because text-size setup creates the renderer that typeface setup accesses. | `e0080db4d2b8c05484b602a09f6a8684ee7afe4a` | Historical diff reviewed and current `ShellScreen.kt` ordering confirmed; Android UI runtime not device-tested |
-| D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Committed; test executed successfully in a Linux host shell. Android-device/SAF validation remains pending |
+| D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Test executed in a Linux host container on 2026-12-15; PASS for all four assertions. Android-device/SAF validation remains pending |
 
 ## Backup/restore scope and limitations
 
 - Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
 - Existing `sa4c-restore` validates gzip integrity and archive path traversal, extracts into staging, and preserves the previous rootfs during replacement.
-- The new host-side regression test passed for backup/restore round-trip, previous-rootfs preservation, and corrupt-archive rejection.
+- Host regression test executed on 2026-12-15: gzip archive creation and integrity, marker presence, restore round-trip, preservation of the pre-restore rootfs, and corrupt-archive rejection without changing the active rootfs all passed.
 - This does not yet provide Android Storage Access Framework (SAF) document-picker integration.
 - Do not call backup/restore fully device-verified until Android/PRoot testing and SAF import/export are completed.
 
 ## Progress
 
-- Verified distinct tasks recorded: 11
+- Distinct tasks recorded: 11
 - Target: 120
 - Remaining after this ledger: 109
 - Historical task audit: pending
