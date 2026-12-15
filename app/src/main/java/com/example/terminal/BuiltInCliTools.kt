@@ -216,6 +216,19 @@ object BuiltInCliTools {
     return out
   }
 
+  internal fun resolveHttpTarget(rootDir: File, requestPath: String): File? {
+    return runCatching {
+      val root = rootDir.canonicalFile
+      val decodedPath = java.net.URLDecoder.decode(
+        requestPath.substringBefore('?').removePrefix("/"),
+        Charsets.UTF_8.name(),
+      )
+      val target = if (decodedPath.isBlank()) root else File(root, decodedPath).canonicalFile
+      val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+      if (target == root || target.path.startsWith(rootPrefix)) target else null
+    }.getOrNull()
+  }
+
   fun startHttpServer(port: Int, rootDir: File, onLog: (String) -> Unit): ServerSocket {
     stopHttpServer()
     val server = ServerSocket(port)
@@ -228,12 +241,11 @@ object BuiltInCliTools {
             client.use { sock ->
               val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
               val reqLine = reader.readLine() ?: return@Thread
-              val rawPath = reqLine.split(" ").getOrNull(1)?.substringBefore("?") ?: "/"
-              val cleanRel = rawPath.trimStart('/')
-              val target =
-                if (cleanRel.isEmpty()) rootDir else File(rootDir, cleanRel).canonicalFile
+              val rawPath = reqLine.split(" ").getOrNull(1) ?: "/"
+              val cleanRel = rawPath.substringBefore("?").trimStart('/')
+              val target = resolveHttpTarget(rootDir, rawPath)
               val out = sock.getOutputStream()
-              if (!target.canonicalPath.startsWith(rootDir.canonicalPath) || !target.exists()) {
+              if (target == null || !target.exists()) {
                 val body = "<h1>404 Not Found - SA4C HTTP Server</h1>".toByteArray()
                 out.write("HTTP/1.1 404 Not Found\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray())
                 out.write(body)
