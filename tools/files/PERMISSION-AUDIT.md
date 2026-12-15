@@ -33,3 +33,9 @@ Displays permission mode, entry type, and whether each entry is group-writable o
 ## Tests
 
 Run `sh tools/tests/test-permission-audit.sh`. Tests cover permission reporting, writable-bit detection, symlink handling, non-recursion, and invalid targets.
+
+
+## Symlink interpretation
+Symlink entries are listed, but their displayed mode bits are informational
+only. Symlink permission bits are not treated as group/world-writable risks;
+the auditor does not follow the link to inspect its target.
