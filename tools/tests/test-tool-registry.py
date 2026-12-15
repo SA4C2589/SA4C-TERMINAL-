@@ -12,7 +12,7 @@ INTEGRATION_STATES = {"standalone", "adapter-ready", "integrated", "unavailable"
 EXECUTION_INTERFACES = {"posix-shell", "android-process"}
 EXECUTION_COMMANDS = {"sh", "python3", "android-process"}
 COMMAND_NAME = re.compile(r"[A-Za-z0-9_.+-]+")
-SEMVER = re.compile(r"\\d+\\.\\d+\\.\\d+")
+SEMVER = re.compile(r"\d+\.\d+\.\d+")
 REQUIRED = {"id", "name", "description", "version", "category", "entrypoint", "execution", "requirements", "permissions", "status"}
 
 
