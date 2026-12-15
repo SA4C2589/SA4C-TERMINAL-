@@ -46,6 +46,7 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
   var pendingRemoval by remember { mutableStateOf<Distro?>(null) }
   var pendingBackupDistro by remember { mutableStateOf<Distro?>(null) }
   var pendingImportConfirmation by remember { mutableStateOf<Distro?>(null) }
+  var pendingRollbackConfirmation by remember { mutableStateOf<Distro?>(null) }
   var backupBusy by remember { mutableStateOf(false) }
   var backupStatus by remember { mutableStateOf<String?>(null) }
   val context = LocalContext.current
@@ -168,6 +169,12 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
                 enabled = !busy,
               ) { Text("Import backup") }
             }
+            if (backupManager.hasPreviousBackup(distro)) {
+              OutlinedButton(
+                onClick = { pendingRollbackConfirmation = distro },
+                enabled = !busy,
+              ) { Text("Restore previous copy") }
+            }
           }
         }
       }
@@ -215,6 +222,38 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
       }
       InstallState.Idle -> Unit
     }
+  }
+
+  pendingRollbackConfirmation?.let { distro ->
+    AlertDialog(
+      onDismissRequest = { pendingRollbackConfirmation = null },
+      title = { Text("Restore previous ${distro.title} copy?") },
+      text = {
+        Text("The previously saved environment will become active. The current environment will also be preserved in app storage as a separate copy; neither copy will be deleted.")
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingRollbackConfirmation = null
+            scope.launch {
+              backupBusy = true
+              backupStatus = "Restoring previous ${distro.title} environment…"
+              try {
+                withContext(Dispatchers.IO) { backupManager.rollback(distro) }
+                backupStatus = "Previous ${distro.title} environment restored. The replaced copy is preserved in app storage."
+              } catch (e: Exception) {
+                backupStatus = "Rollback failed: ${e.message ?: "unknown error"}"
+              } finally {
+                backupBusy = false
+              }
+            }
+          },
+        ) { Text("Restore previous copy") }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingRollbackConfirmation = null }) { Text("Cancel") }
+      },
+    )
   }
 
   pendingImportConfirmation?.let { distro ->
