@@ -29,15 +29,18 @@ This directory is the independent home for reusable tools and the versioned inte
 
 ## Available tools
 
-- [Go Language Runner](developer/GO-RUNNER.md): standalone wrapper for a preinstalled Go toolchain. It is registered as standalone and is not yet invoked through the Android app Tool Manager.
+- [Go Language Runner](developer/GO-RUNNER.md): standalone wrapper for a preinstalled Go toolchain. Registered as standalone; not yet invoked through the Android app Tool Manager.
+- [Environment Report](environment/ENV-REPORT.md): read-only platform and dependency report. Registered as standalone; no app integration yet.
 
 ## Registry and integration
 
 - The authoritative catalog is registry/registry.json.
-- The required metadata and lifecycle states are defined in registry/REGISTRY-CONTRACT.md.
+- Required metadata and lifecycle states are defined in registry/REGISTRY-CONTRACT.md.
 - The Android boundary and execution policy are defined in core/TOOL-INTEGRATION-INTERFACE.md.
-- The architecture audit and planned integration sequence are in docs/ARCHITECTURE.md.
+- Architecture audit and planned integration sequence are in docs/ARCHITECTURE.md.
 - Registry validation: python3 tools/tests/test-tool-registry.py
+- Environment report tests: sh tools/tests/test-env-report.sh
+- Go runner tests: sh tools/tests/test-go-runner.sh
 
 The registry is metadata, not an authorization grant. The future Android Tool Manager must validate dependencies, canonical paths, permissions, execution time, output bounds, and cancellation before invoking a tool.
 
@@ -66,5 +69,6 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 ## Verified status
 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
-- Registry: schema/catalog and a metadata validation test have been added; validation is pending execution against a local checkout.
+- Environment Report: standalone; shell syntax and smoke tests must be run before claiming verified.
+- Registry: schema/catalog and a metadata validation test have been added; validation has not yet been run from a full repository checkout.
 - Android Tool Manager and app-side adapter: planned, not implemented. No tool is currently marked integrated.
