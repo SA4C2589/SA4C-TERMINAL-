@@ -34,6 +34,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [JSON Checker and Formatter](utilities/JSON-TOOL.md): validates or formats JSON without modifying the source file. Registered as standalone; no app integration yet.
 - [Read-only File Inspector](files/FILE-INSPECT.md): reports metadata and previews a bounded amount of text from one regular file; rejects symlinks and non-regular files.
 - [Read-only Directory Listing](files/DIR-LIST.md): lists bounded names and entry types from one directory without recursion or following symlinks.
+- [Read-only File Name Search](files/FILE-SEARCH.md): finds case-insensitive filename substring matches in one directory, with bounded scanning and no recursion.
 
 ## Registry and integration
 
@@ -50,6 +51,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - JSON utility tests: sh tools/tests/test-json-tool.sh
 - File inspector tests: sh tools/tests/test-file-inspect.sh
 - Directory listing tests: sh tools/tests/test-dir-list.sh
+- File name search tests: sh tools/tests/test-file-search.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -83,4 +85,5 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Registry: metadata validation and 16 positive/negative contract tests are defined. Coverage includes path traversal, symlink escape, schema/version types, execution-interface compatibility, dependency command validation, and permission declarations. The previously reported 11-case suite passed in a local fixture harness; the newer cases and full repository checkout suite have not yet been executed. Re-run both registry test commands from a full checkout before release.
 - Read-only File Inspector: standalone; implementation, wrapper, documentation, and safety tests added. The file-inspector test script passed in a local reconstructed harness; full-repository unified suite and Android target verification remain pending.
 - Read-only Directory Listing: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
+- Read-only File Name Search: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
 - Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
