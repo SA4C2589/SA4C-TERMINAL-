@@ -146,6 +146,35 @@
         "integration": "standalone",
         "test_status": "tests-added-not-yet-executed"
       }
+    },
+    {
+      "id": "sa4c.files.name-search",
+      "name": "Read-only File Name Search",
+      "description": "Finds case-insensitive filename substring matches in one explicitly named directory, with bounded scanning and no recursion.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-search.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-executed"
+      }
     }
   ]
 }
