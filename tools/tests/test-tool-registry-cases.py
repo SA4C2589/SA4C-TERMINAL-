@@ -55,6 +55,18 @@ class RegistryContractTests(unittest.TestCase):
     def test_rejects_invalid_registry_version(self):
         self.assert_invalid(lambda d: d.update(registry_version="latest"), "semantic version")
 
+    def test_rejects_boolean_schema_version(self):
+        self.assert_invalid(lambda d: d.update(schema_version=True), "schema_version")
+
+    def test_rejects_invalid_tool_version(self):
+        self.assert_invalid(lambda d: d["tools"][0].update(version="stable"), "semantic version")
+
+    def test_rejects_unsafe_requirement_command(self):
+        self.assert_invalid(lambda d: d["tools"][0]["requirements"][0].update(name="../sh"), "unsafe")
+
+    def test_rejects_incompatible_execution_pair(self):
+        self.assert_invalid(lambda d: d["tools"][0]["execution"].update(interface="android-process"), "incompatible execution")
+
     def test_rejects_symlink_escape(self):
         data = copy.deepcopy(BASE)
         with tempfile.TemporaryDirectory() as temporary:
