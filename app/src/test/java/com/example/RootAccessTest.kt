@@ -16,12 +16,12 @@ class RootAccessTest {
 
   @Test
   fun `effective uid zero confirms root`() {
-    assertEquals(RootAccessStatus.ROOT_CONFIRMED, RootAccessEvaluator.evaluate(true, false, 0, "0\\n").status)
+    assertEquals(RootAccessStatus.ROOT_CONFIRMED, RootAccessEvaluator.evaluate(true, false, 0, "0\n").status)
   }
 
   @Test
   fun `nonzero effective uid does not confirm root`() {
-    assertEquals(RootAccessStatus.NOT_ROOT, RootAccessEvaluator.evaluate(true, false, 0, "2000\\n").status)
+    assertEquals(RootAccessStatus.NOT_ROOT, RootAccessEvaluator.evaluate(true, false, 0, "2000\n").status)
   }
 
   @Test
