@@ -29,5 +29,6 @@ run_step "Read-only File Inspector" sh tools/tests/test-file-inspect.sh
 run_step "Read-only Directory Listing" sh tools/tests/test-dir-list.sh
 run_step "Read-only File Name Search" sh tools/tests/test-file-search.sh
 run_step "Read-only File Extension Analyzer" sh tools/tests/test-file-ext-report.sh
+run_step "Read-only File Size Analyzer" sh tools/tests/test-file-size-report.sh
 
 printf '\n%s\n' "PASS: all standalone Tools System test groups completed."
