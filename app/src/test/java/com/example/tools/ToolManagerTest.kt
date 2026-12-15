@@ -12,7 +12,7 @@ class ToolManagerTest {
   private val registry = """
     {"schema_version":1,"registry_version":"1.0.0","tools":[{
       "id":"sa4c.test.echo","name":"Echo","description":"test tool","version":"1.0.0",
-      "category":"test","entrypoint":"test/echo.sh",
+      "category":"utilities","entrypoint":"utilities/echo.sh",
       "execution":{"interface":"posix-shell","command":"sh"},
       "requirements":[{"type":"command","name":"sh","minimum_version":null}],
       "permissions":{"network":"none","filesystem":"read-only","elevation":"never"},
@@ -25,37 +25,79 @@ class ToolManagerTest {
       ToolExecutionResult(true, 0, "ok")
     }) = ToolManager(registry, root, available, ToolPermissionGate { allowed }, runner)
 
+  private fun createEntrypoint(root: File) {
+    File(root, "utilities").mkdirs()
+    File(root, "utilities/echo.sh").writeText("echo ok")
+  }
+
   @Test fun parsesAndListsRegistry() {
     val parsed = ToolRegistryParser.parse(registry)
     assertEquals(1, parsed.tools.size)
     assertEquals("sa4c.test.echo", parsed.tools.single().id)
   }
 
-  @Test fun rejectsDuplicateIds() {
+  @Test fun rejectsEmptyRegistryDuplicateIdsAndDuplicateEntrypoints() {
+    try {
+      ToolRegistryParser.parse("""{"schema_version":1,"registry_version":"1.0.0","tools":[]}""")
+      fail("empty registry should fail")
+    } catch (_: RegistryException) { }
+
     val item = registry.substringAfter("\"tools\":[", "").substringBeforeLast("]}")
-    val twice = registry.replace("\"tools\":[", "\"tools\":[$item, ")
-    try { ToolRegistryParser.parse(twice); fail("duplicate id should fail") }
+    val duplicateId = registry.replace("\"tools\":[", "\"tools\":[$item, ")
+    try { ToolRegistryParser.parse(duplicateId); fail("duplicate id should fail") }
+    catch (_: RegistryException) { }
+
+    val duplicateEntry = registry.replace(item, item + "," + item.replace("sa4c.test.echo", "sa4c.test.other"))
+    try { ToolRegistryParser.parse(duplicateEntry); fail("duplicate entrypoint should fail") }
     catch (_: RegistryException) { }
   }
 
-  @Test fun rejectsTraversalEntrypoint() {
-    val unsafe = registry.replace("test/echo.sh", "../outside.sh")
-    try { ToolRegistryParser.parse(unsafe); fail("traversal should fail") }
-    catch (_: RegistryException) { }
+  @Test fun rejectsInvalidCategoryAndExecutionPair() {
+    try {
+      ToolRegistryParser.parse(registry.replace("\"category\":\"utilities\"", "\"category\":\"invalid\""))
+      fail("invalid category should fail")
+    } catch (_: RegistryException) { }
+    try {
+      ToolRegistryParser.parse(registry.replace("\"command\":\"sh\"", "\"command\":\"python\""))
+      fail("invalid execution pair should fail")
+    } catch (_: RegistryException) { }
+  }
+
+  @Test fun rejectsTraversalEntrypointAndNonStringMetadata() {
+    try {
+      ToolRegistryParser.parse(registry.replace("utilities/echo.sh", "../outside.sh"))
+      fail("traversal should fail")
+    } catch (_: RegistryException) { }
+    try {
+      ToolRegistryParser.parse(registry.replace("\"name\":\"Echo\"", "\"name\":42"))
+      fail("numeric name should fail")
+    } catch (_: RegistryException) { }
   }
 
   @Test fun reportsMissingDependency() {
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
-    File(root, "test").mkdirs()
-    File(root, "test/echo.sh").writeText("echo ok")
+    createEntrypoint(root)
     val result = manager(root, available = { false }).runTool("sa4c.test.echo")
     assertEquals(ToolErrorCode.DEPENDENCY_MISSING, result.errorCode)
   }
 
+  @Test fun enforcesMinimumDependencyVersion() {
+    val versioned = registry.replace("\"minimum_version\":null", "\"minimum_version\":\"3.8\"")
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    createEntrypoint(root)
+    val blocked = ToolManager(versioned, root, { true }, ToolPermissionGate { true },
+      ToolCommandRunner { _, _ -> ToolExecutionResult(true, 0) },
+      commandVersionAvailable = { _, _ -> false })
+    assertEquals(ToolErrorCode.DEPENDENCY_MISSING, blocked.runTool("sa4c.test.echo").errorCode)
+    val allowed = ToolManager(versioned, root, { true }, ToolPermissionGate { true },
+      ToolCommandRunner { _, _ -> ToolExecutionResult(true, 0) },
+      commandVersionAvailable = { _, required -> required == "3.8" })
+    assertTrue(allowed.runTool("sa4c.test.echo").success)
+  }
+
   @Test fun enforcesPermissionGate() {
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
-    File(root, "test").mkdirs()
-    File(root, "test/echo.sh").writeText("echo ok")
+    createEntrypoint(root)
     val result = manager(root, allowed = false).runTool("sa4c.test.echo")
     assertEquals(ToolErrorCode.PERMISSION_DENIED, result.errorCode)
   }
@@ -66,18 +108,25 @@ class ToolManagerTest {
     assertEquals(ToolErrorCode.TOOL_NOT_FOUND, manager(root).runTool("missing").errorCode)
   }
 
+  @Test fun rejectsNegativeOutputLimit() {
+    try {
+      ToolManager(registry, File("."), { true }, ToolPermissionGate { true },
+        ToolCommandRunner { _, _ -> ToolExecutionResult(true, 0) }, outputLimitChars = -1)
+      fail("negative output limit should fail")
+    } catch (_: IllegalArgumentException) { }
+  }
+
   @Test fun runsThroughInjectedHostAndBoundsOutput() {
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
-    File(root, "test").mkdirs()
-    File(root, "test/echo.sh").writeText("echo ok")
+    createEntrypoint(root)
     var seen = ""
-    val m = ToolManager(registry, root, { true }, ToolPermissionGate { true },
+    val manager = ToolManager(registry, root, { true }, ToolPermissionGate { true },
       ToolCommandRunner { command, cwd ->
         seen = command
         assertEquals(root.canonicalFile, cwd.canonicalFile)
         ToolExecutionResult(true, 0, "0123456789")
       }, outputLimitChars = 5)
-    val result = m.runTool("sa4c.test.echo")
+    val result = manager.runTool("sa4c.test.echo")
     assertTrue(seen.startsWith("sh '"))
     assertEquals("01234", result.stdout)
     assertTrue(result.truncated)
