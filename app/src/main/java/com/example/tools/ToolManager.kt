@@ -52,26 +52,47 @@ class ToolManager(
     if (tool.executionInterface != "posix-shell" || tool.command != "sh") {
       return failure(ToolErrorCode.UNSUPPORTED_INTERFACE, "Unsupported execution interface for ${tool.id}")
     }
-    val root = toolsRoot.canonicalFile
-    val entry = File(root, tool.entrypoint).canonicalFile
-    if (!entry.path.startsWith(root.path + File.separator) || !entry.isFile) {
+
+    val root: File
+    val entry: File
+    try {
+      root = toolsRoot.canonicalFile
+      entry = File(root, tool.entrypoint).canonicalFile
+    } catch (_: Exception) {
+      return failure(ToolErrorCode.ENTRYPOINT_MISSING, "Unable to resolve tool entrypoint safely")
+    }
+    if (!entry.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator) || !entry.isFile) {
       return failure(ToolErrorCode.ENTRYPOINT_MISSING, "Tool entrypoint is missing or outside tools root")
     }
     if (tool.requirements.any { it.type != "command" }) {
       return failure(ToolErrorCode.DEPENDENCY_MISSING, "Unsupported dependency requirement type")
     }
-    val missing = tool.requirements.filter { requirement ->
-      !commandAvailable(requirement.name) ||
-        (requirement.minimumVersion != null &&
-          !commandVersionAvailable(requirement.name, requirement.minimumVersion))
+
+    val missing = try {
+      tool.requirements.filter { requirement ->
+        !commandAvailable(requirement.name) ||
+          (requirement.minimumVersion != null &&
+            !commandVersionAvailable(requirement.name, requirement.minimumVersion))
+      }
+    } catch (_: Exception) {
+      // Host dependency probes are external callbacks. Any uncertainty must block execution.
+      return failure(ToolErrorCode.DEPENDENCY_MISSING, "Dependency verification failed")
     }
     if (missing.isNotEmpty()) {
       return failure(ToolErrorCode.DEPENDENCY_MISSING,
         "Missing or insufficient command: ${missing.joinToString { it.name }}")
     }
-    if (!permissionGate.isAllowed(tool)) {
+
+    val permitted = try {
+      permissionGate.isAllowed(tool)
+    } catch (_: Exception) {
+      // A broken permission provider is not an implicit grant.
+      return failure(ToolErrorCode.PERMISSION_DENIED, "Permission verification failed")
+    }
+    if (!permitted) {
       return failure(ToolErrorCode.PERMISSION_DENIED, "Permission not granted for ${tool.id}")
     }
+
     val command = "sh '${entry.path.replace("'", "'\\''")}'"
     return try {
       val result = runner.run(command, root)
