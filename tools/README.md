@@ -31,6 +31,7 @@ This directory is the independent home for reusable tools and the versioned inte
 
 - [Go Language Runner](developer/GO-RUNNER.md): standalone wrapper for a preinstalled Go toolchain. Registered as standalone; not yet invoked through the Android app Tool Manager.
 - [Environment Report](environment/ENV-REPORT.md): read-only platform and dependency report. Registered as standalone; no app integration yet.
+- [JSON Checker and Formatter](utilities/JSON-TOOL.md): validates or formats JSON without modifying the source file. Registered as standalone; no app integration yet.
 
 ## Registry and integration
 
@@ -42,6 +43,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Registry validation: python3 tools/tests/test-tool-registry.py
 - Environment report tests: sh tools/tests/test-env-report.sh
 - Go runner tests: sh tools/tests/test-go-runner.sh
+- JSON utility tests: sh tools/tests/test-json-tool.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -71,5 +73,6 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
 - Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
+- JSON Checker and Formatter: standalone; test script added, execution pending.
 - Registry: metadata validation and 11 positive/negative contract tests passed in a local fixture harness. Re-run both registry test commands from a full checkout before release.
 - Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
