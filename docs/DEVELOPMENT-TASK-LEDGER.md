@@ -50,6 +50,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T26 | Persist the user-selected terminal font size in app preferences, restore it on the next app launch, and clamp stored values to the supported 8–30 sp range so invalid/stale preferences cannot produce an unusable text size. | `cf2fad56a4ea7fb1242d7a773a5c538271ee0bdb` | Source change committed and read back from `second-edition`; persistence logic inspected. Android restart/UI behavior and Gradle tests not run. |
 | D11-T27 | Fix virtual text entry so the terminal Ctrl/Alt toggles are passed to the first Unicode code point typed, then cleared so the remaining characters are entered normally; this aligns typed-text behavior with the existing modifier-key contract. | `5328cd3022f5088f27fca8ba58c3c19aca3b5d4f` | Updated source committed and read back from `second-edition`; modifier consumption logic inspected. Android keyboard interaction and Gradle tests not run. |
 | D11-T28 | Add isolated JVM regression coverage for one-shot terminal Ctrl/Alt state: both modifiers apply to the first code point only, subsequent reads are clear, and independently disabled modifiers stay disabled. Extract the state holder so the behavior can be tested without Android UI dependencies. | `631c2efeebb2485c5bb3b1b3c463dd60a5f92568`, `1059d36f851feab90e0e7c7758847addbe8b67ee`, `f3b450b1293ce8a53b3553050b243ab4f9b59dde` | Helper and two JVM test cases committed and read back from `second-edition`; tests have not been executed because no Gradle test run was started. |
+| D11-T29 | Add tar extractor regression tests for hard links: confirm a valid in-root hard link can be restored from an earlier regular file, and reject a hard-link target that traverses outside the extraction root without creating an external file. | `eea8027e7fbdf0e3bc4346120d4e7d08bce80917` | Two JVM regression cases committed and read back from `second-edition`; test execution and Android build not run. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -69,9 +70,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 27
+- Completed task rows credited toward the milestone: 28
 - Target: 120
-- Remaining completed tasks: 93
+- Remaining completed tasks: 92
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
