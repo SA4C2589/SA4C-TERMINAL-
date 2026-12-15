@@ -130,4 +130,41 @@ class LinuxEnvironmentBackupTest {
       temp.deleteRecursively()
     }
   }
+  @Test
+  fun `rejects an installed marker redirected through a symlink`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      val root = installer.rootfsDir(Distro.DEBIAN)
+      root.mkdirs()
+      val outside = File(temp, "outside-marker").apply { writeText("default\\n") }
+      Files.createSymbolicLink(File(root, ".sa4c-installed").toPath(), outside.toPath())
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.restore(Distro.DEBIAN, Uri.fromFile(writeArchive(temp)))
+      }
+      assertTrue(outside.isFile)
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `rejects restore staging redirected outside app data`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val outside = File(temp, "outside-staging").apply { mkdirs() }
+      File(outside, "keep.txt").writeText("do-not-delete")
+      val distroParent = File(temp, "files/distro")
+      Files.createSymbolicLink(File(distroParent, "debian.restore-staging").toPath(), outside.toPath())
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.restore(Distro.DEBIAN, Uri.fromFile(writeArchive(temp)))
+      }
+      assertEquals("do-not-delete", File(outside, "keep.txt").readText())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
 }
