@@ -85,16 +85,14 @@ The registry is metadata, not an authorization grant. The initial Android Tool M
 
 SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility layers. A tool must detect and document platform limitations rather than assume a conventional Linux kernel, root access, systemd, Docker, or unrestricted hardware access.
 
+
 ## Verified status
 
-- Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
-- Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
-- JSON Checker and Formatter: standalone; wrapper tests passed in a local temporary harness. A full repository checkout run and Android target verification remain pending.
-- Registry: metadata validation and 16 positive/negative contract tests are defined. Coverage includes path traversal, symlink escape, schema/version types, execution-interface compatibility, dependency command validation, and permission declarations. The previously reported 11-case suite passed in a local fixture harness; the newer cases and full repository checkout suite have not yet been executed. Re-run both registry test commands from a full checkout before release.
-- Read-only File Inspector: standalone; implementation, wrapper, documentation, and safety tests added. The file-inspector test script passed in a local reconstructed harness; full-repository unified suite and Android target verification remain pending.
-- Read-only Directory Listing: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
-- Read-only File Name Search: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
-- Read-only File Extension Analyzer: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
-- Read-only File Size Analyzer: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
-- Read-only Permission Auditor: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
-- Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
+- Standalone Tools System suite: previously passed all 12 test groups on Python 3.8, 3.12, and 3.13. The latest fixes add bounded directory scanning, bounded JSON reads, and privacy/offline regression checks; their final CI run is pending.
+- Registry: 16 positive/negative contract tests pass in the previously completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android unit-test CI is pending.
+- Go runner: wrapper tests use a mock go executable; they do not compile a real Go program. Module proxy, checksum database, and toolchain auto-downloads are disabled during go run. The launched program is not sandboxed and may use the current user's permissions.
+- Environment Report: smoke tests now also verify that the current directory path is not disclosed.
+- JSON Checker and Formatter: input is read with a hard 10 MiB bound (including stdin); source files are never modified.
+- File Inspector, Directory Listing, File Name Search, File Extension Analyzer, File Size Analyzer, and Permission Auditor: standalone tools with bounded output/scanning where documented, no recursion, and read-only behavior. Directory Listing now caps scans at 5,000 entries as well as output at 500 entries.
+- Android Tool Manager and Asset Installer: isolated code and Robolectric tests exist. The host must provide a version-check callback for version-constrained dependencies; otherwise those dependencies fail closed. The terminal dispatcher is not wired to the adapter, timeout-safe execution is still a host responsibility, and no tool is marked integrated.
+- Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
