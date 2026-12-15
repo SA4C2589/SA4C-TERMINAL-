@@ -16,6 +16,7 @@ The runner executes the checks in this order and stops at the first failure:
 4. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
 5. JSON Utility tests
 6. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
+7. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
 
 ## Requirements
 
