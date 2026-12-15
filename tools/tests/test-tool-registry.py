@@ -28,7 +28,7 @@ def _require(condition, message):
 def validate_registry(data, root=ROOT):
     """Validate registry data and ensure entrypoints resolve inside tools/."""
     _require(isinstance(data, dict), "registry must be an object")
-    _require(data.get("schema_version") == 1, "unsupported schema_version")
+    _require(type(data.get("schema_version")) is int and data["schema_version"] == 1, "unsupported schema_version")
     _require(isinstance(data.get("registry_version"), str) and re.fullmatch(r"\d+\.\d+\.\d+", data["registry_version"]), "registry_version must be semantic version x.y.z")
     tools = data.get("tools")
     _require(isinstance(tools, list) and tools, "tools must be a non-empty list")
