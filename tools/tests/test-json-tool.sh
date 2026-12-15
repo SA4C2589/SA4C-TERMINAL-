@@ -26,6 +26,15 @@ grep -q 'Invalid JSON:.*:1:' "$TMP/err"
 if sh "$TOOL" check "$TMP/missing.json" >/dev/null 2>&1; then
   echo "FAIL: missing file was accepted" >&2; exit 1
 fi
+python3 - "$TMP/oversized.json" <<'PY'
+import sys
+with open(sys.argv[1], "wb") as stream:
+    stream.truncate(10 * 1024 * 1024 + 1)
+PY
+if sh "$TOOL" check "$TMP/oversized.json" >"$TMP/out" 2>"$TMP/err"; then
+  echo "FAIL: oversized JSON file was accepted" >&2; exit 1
+fi
+grep -q 'input exceeds 10485760 bytes' "$TMP/err"
 if sh "$TOOL" check >/dev/null 2>&1; then
   echo "FAIL: invalid arguments were accepted" >&2; exit 1
 fi
