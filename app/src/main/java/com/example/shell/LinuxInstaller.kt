@@ -48,20 +48,28 @@ class LinuxInstaller(private val context: Context) {
   )
 
   private val API_SCRIPT_ASSETS = mapOf(
-    "sa4c-torch" to "termux-torch",
-    "sa4c-share" to "termux-share",
-    "sa4c-clipboard-get" to "termux-clipboard-get",
-    "sa4c-clipboard-set" to "termux-clipboard-set",
-    "sa4c-toast" to "termux-toast",
-    "sa4c-vibrate" to "termux-vibrate",
-    "sa4c-battery-status" to "termux-battery-status",
-    "sa4c-notification" to "termux-notification",
-    "sa4c-open" to "termux-open",
-    "sa4c-open-url" to "termux-open-url",
-    "sa4c-wake-lock" to "termux-wake-lock",
-    "sa4c-wake-unlock" to "termux-wake-unlock",
-    "sa4c-setup-storage" to "termux-setup-storage",
-    "sa4c-info" to "termux-info",
+    "sa4c-torch" to "sa4c-torch",
+    "sa4c-share" to "sa4c-share",
+    "sa4c-clipboard-get" to "sa4c-clipboard-get",
+    "sa4c-clipboard-set" to "sa4c-clipboard-set",
+    "sa4c-toast" to "sa4c-toast",
+    "sa4c-vibrate" to "sa4c-vibrate",
+    "sa4c-battery-status" to "sa4c-battery-status",
+    "sa4c-notification" to "sa4c-notification",
+    "sa4c-open" to "sa4c-open",
+    "sa4c-open-url" to "sa4c-open-url",
+    "sa4c-wake-lock" to "sa4c-wake-lock",
+    "sa4c-wake-unlock" to "sa4c-wake-unlock",
+    "sa4c-setup-storage" to "sa4c-setup-storage",
+    "sa4c-info" to "sa4c-info",
+  )
+
+  // Remove helper files left by older app versions.
+  private val LEGACY_API_SCRIPT_ASSETS = listOf(
+    "termux-torch", "termux-share", "termux-clipboard-get", "termux-clipboard-set",
+    "termux-toast", "termux-vibrate", "termux-battery-status", "termux-notification",
+    "termux-open", "termux-open-url", "termux-wake-lock", "termux-wake-unlock",
+    "termux-setup-storage", "termux-info",
   )
 
   private val API_SCRIPT_NAMES = API_SCRIPT_ASSETS.keys + "sa4c-api"
@@ -84,7 +92,7 @@ class LinuxInstaller(private val context: Context) {
     File(prefixDir, "etc").mkdirs()
     File(homeDir, ".sa4c/boot").parentFile?.mkdirs()
     homeDir.mkdirs()
-    for (legacy in API_SCRIPT_ASSETS.values) {
+    for (legacy in API_SCRIPT_ASSETS.values + LEGACY_API_SCRIPT_ASSETS) {
       File(apiDir, legacy).delete()
       File(binDir, legacy).delete()
     }
