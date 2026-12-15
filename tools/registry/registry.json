@@ -9,10 +9,27 @@
       "version": "1.0.0",
       "category": "developer",
       "entrypoint": "developer/go-runner.sh",
-      "execution": {"interface": "posix-shell", "command": "sh"},
-      "requirements": [{"type": "command", "name": "go", "minimum_version": null}],
-      "permissions": {"network": "not-requested-by-wrapper", "filesystem": "read-target-and-go-workspace", "elevation": "never"},
-      "status": {"distribution": "repository", "integration": "standalone", "test_status": "mock-wrapper-tests-passed"}
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "go",
+          "minimum_version": null
+        }
+      ],
+      "permissions": {
+        "network": "not-requested-by-wrapper",
+        "filesystem": "read-target-and-go-workspace",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "mock-wrapper-tests-passed"
+      }
     },
     {
       "id": "sa4c.environment.report",
@@ -21,10 +38,56 @@
       "version": "1.0.0",
       "category": "environment",
       "entrypoint": "environment/env-report.sh",
-      "execution": {"interface": "posix-shell", "command": "sh"},
-      "requirements": [{"type": "command", "name": "sh", "minimum_version": null}],
-      "permissions": {"network": "none", "filesystem": "read-current-directory-and-platform-metadata", "elevation": "never"},
-      "status": {"distribution": "repository", "integration": "standalone", "test_status": "shell-syntax-and-smoke-tests-passed"}
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "sh",
+          "minimum_version": null
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-current-directory-and-platform-metadata",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "shell-syntax-and-smoke-tests-passed"
+      }
+    },
+    {
+      "id": "sa4c.utilities.json-tool",
+      "name": "JSON Checker and Formatter",
+      "description": "Validates JSON or prints normalized, indented JSON without modifying the source.",
+      "version": "1.0.0",
+      "category": "utilities",
+      "entrypoint": "utilities/json-tool.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-explicit-input-file-or-stdin-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-run"
+      }
     }
   ]
 }
