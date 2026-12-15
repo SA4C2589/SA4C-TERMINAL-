@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import java.io.File
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.SafEntry
+import com.example.shell.HtmlPreviewActivity
 import com.example.model.DeviceTelemetry
 import com.example.model.WorkspaceFile
 import com.example.ui.theme.AmberRoot
@@ -138,6 +141,18 @@ fun WorkspaceScreen(
           )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (editingFilePath.endsWith(".html", ignoreCase = true) || editingFilePath.endsWith(".htm", ignoreCase = true)) {
+            IconButton(onClick = {
+              onSaveFile()
+              val htmlFile = File(File(context.filesDir, "home"), editingFilePath)
+              context.startActivity(
+                Intent(context, HtmlPreviewActivity::class.java)
+                  .putExtra(HtmlPreviewActivity.EXTRA_FILE_PATH, htmlFile.absolutePath)
+              )
+            }) {
+              Icon(Icons.Default.Visibility, contentDescription = "Preview HTML", tint = CyberCyan)
+            }
+          }
           if (editingFilePath.endsWith(".sh") || editingFilePath.endsWith(".py")) {
             IconButton(
               onClick = {
