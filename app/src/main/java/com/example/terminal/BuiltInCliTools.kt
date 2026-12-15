@@ -219,10 +219,7 @@ object BuiltInCliTools {
   internal fun resolveHttpTarget(rootDir: File, requestPath: String): File? {
     return runCatching {
       val root = rootDir.canonicalFile
-      val decodedPath = java.net.URLDecoder.decode(
-        requestPath.substringBefore('?').removePrefix("/"),
-        Charsets.UTF_8.name(),
-      )
+      val decodedPath = java.net.URI(requestPath.substringBefore('?')).path.removePrefix("/")
       val target = if (decodedPath.isBlank()) root else File(root, decodedPath).canonicalFile
       val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
       if (target == root || target.path.startsWith(rootPrefix)) target else null
