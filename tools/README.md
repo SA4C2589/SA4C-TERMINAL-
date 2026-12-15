@@ -96,3 +96,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - File Inspector, Directory Listing, File Name Search, File Extension Analyzer, File Size Analyzer, and Permission Auditor: standalone tools with bounded output/scanning where documented, no recursion, and read-only behavior. Directory Listing now caps scans at 5,000 entries as well as output at 500 entries.
 - Android Tool Manager and Asset Installer: isolated code and Robolectric tests passed in GitHub Actions run 49542240046. The host must provide a version-check callback for version-constrained dependencies; otherwise those dependencies fail closed. The terminal dispatcher is not wired to the adapter, timeout-safe execution is still a host responsibility, and no tool is marked integrated.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
+
+## Execution security
+
+See [Execution Security Boundaries](docs/EXECUTION-SECURITY-BOUNDARIES.md) for host trust boundaries, why dispatcher integration is deferred, and the outstanding Android/PRoot device validation checklist.
