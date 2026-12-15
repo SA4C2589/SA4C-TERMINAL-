@@ -21,7 +21,7 @@
         }
       ],
       "permissions": {
-        "network": "not-requested-by-wrapper",
+        "network": "go module proxy, checksum database, and toolchain downloads disabled; launched program is not sandboxed",
         "filesystem": "read-target-and-go-workspace",
         "elevation": "never"
       },
