@@ -13,7 +13,10 @@ def read_input(source):
         label = "<stdin>"
     else:
         path = pathlib.Path(source)
-        raw = path.read_bytes()
+        # Read at most the configured limit plus one byte; never load an
+        # arbitrarily large file into memory before checking its size.
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
         label = str(path)
     if len(raw) > MAX_BYTES:
         raise ValueError(f"input exceeds {MAX_BYTES} bytes")
