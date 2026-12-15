@@ -18,6 +18,7 @@ android {
     // Targets API 28 on purpose: Android 10+ forbids executing downloaded binaries (proot, Alpine
     // userland) from app storage for apps that target API 29 or newer. Required for the bundled Linux userland.
     targetSdk = 28
+    buildConfigField("String", "SA4C_BOOTSTRAP_BASE_URL", "\"https://sa4c2589.github.io/SA4C-TERMINAL-\"")
     versionCode = 1
     versionName = "1.0.0"
 
