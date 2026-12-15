@@ -100,7 +100,7 @@ class LinuxEnvironmentBackup(
 
   private fun validateDistroIdentity(distro: Distro, staging: File) {
     val release = File(staging, "etc/os-release")
-    if (AndroidFs.readlink(release) != null || !release.isFile ||
+    if (!release.isFile ||
       !release.canonicalFile.toPath().startsWith(staging.canonicalFile.toPath())
     ) {
       throw IOException("Backup is missing a safe Linux distribution identity file.")
