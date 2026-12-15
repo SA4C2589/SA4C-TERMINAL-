@@ -1,0 +1,29 @@
+#!/bin/sh
+# Run the standalone Tools System checks in a predictable order.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$ROOT"
+
+run_step() {
+  label=$1
+  shift
+  printf '\n== %s ==\n' "$label"
+  "$@"
+}
+
+command -v python3 >/dev/null 2>&1 || {
+  echo "ERROR: python3 is required to run the Tools System tests." >&2
+  exit 127
+}
+command -v sh >/dev/null 2>&1 || {
+  echo "ERROR: POSIX sh is required to run the Tools System tests." >&2
+  exit 127
+}
+
+run_step "Registry metadata validation" python3 tools/tests/test-tool-registry.py
+run_step "Registry contract tests" python3 tools/tests/test-tool-registry-cases.py
+run_step "Environment Report" sh tools/tests/test-env-report.sh
+run_step "Go Runner" sh tools/tests/test-go-runner.sh
+run_step "JSON Utility" sh tools/tests/test-json-tool.sh
+
+printf '\n%s\n' "PASS: all standalone Tools System test groups completed."
