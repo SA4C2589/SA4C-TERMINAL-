@@ -36,6 +36,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Test executed in a Linux host container on 2026-12-15; PASS for all four assertions. Android-device/SAF validation remains pending |
 | D11-T13 | Expand `TarGz` regression coverage for maximum entry count, per-entry byte limits, total expanded-byte limits, and truncated file bodies; align traversal-path coverage with the extractor's reject-archive policy. | `62559d8d39ff6687d72d0bda140ab9ff8aa20681`, `f3c68c0db3e972b11fb0ea9a34c169a1b460f43d` | Regression scenarios compiled and executed in a local Kotlin host harness; all 6 `ShellCoreTest` scenarios passed. Android Gradle/JUnit integration remains pending. |
 | D11-T14 | Improve CI build diagnostics and runner reliability: preserve APK/package build logs, surface concise failure annotations in GitHub Actions, and replace unsafe upstream disk cleanup with targeted runner cleanup that preserves Docker's container image blob store. | `470c565d8f5fc7ba5ed6d247c2ce24254cbd0bf9` | Historical workflow diff reviewed; current `build-apk.yml` and `build-packages.yml` contain the changes. No workflow rerun triggered during this audit. |
+| D11-T15 | Make bootstrap package builds more resilient to flaky optional sources: skip only designated optional packages when downloads fail, try verified GNU mirrors for nano while preserving the recipe checksum, and retain a backup artifact of built packages for recovery. | `bc8425472121ea144e54db8da6534b46bf649f25` | Historical diff reviewed; current `build-packages.yml` confirms optional-package fallback, mirror fallback and package artifact retention. Workflow was not rerun during this audit. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -55,9 +56,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 13
+- Completed task rows credited toward the milestone: 14
 - Target: 120
-- Remaining completed tasks: 107
+- Remaining completed tasks: 106
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
