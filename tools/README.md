@@ -37,12 +37,13 @@ This directory is the independent home for reusable tools and the versioned inte
 - The authoritative catalog is registry/registry.json.
 - Required metadata and lifecycle states are defined in registry/REGISTRY-CONTRACT.md.
 - The Android boundary and execution policy are defined in core/TOOL-INTEGRATION-INTERFACE.md.
-- Architecture audit and planned integration sequence are in docs/ARCHITECTURE.md.
+- Architecture audit and integration sequence are in docs/ARCHITECTURE.md.
+- Initial Android Tool Manager implementation and its current host-integration boundary are documented in docs/ANDROID-TOOL-MANAGER.md.
 - Registry validation: python3 tools/tests/test-tool-registry.py
 - Environment report tests: sh tools/tests/test-env-report.sh
 - Go runner tests: sh tools/tests/test-go-runner.sh
 
-The registry is metadata, not an authorization grant. The future Android Tool Manager must validate dependencies, canonical paths, permissions, execution time, output bounds, and cancellation before invoking a tool.
+The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
 ## Tool implementation checklist
 
@@ -71,4 +72,4 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
 - Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
 - Registry: metadata validation passed for both catalog entries in a local test harness. Full checkout execution and negative-case tests remain pending.
-- Android Tool Manager and app-side adapter: planned, not implemented. No tool is currently marked integrated.
+- Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The command dispatcher, registry asset packaging, and on-device execution are not yet integrated. No tool is currently marked integrated.
