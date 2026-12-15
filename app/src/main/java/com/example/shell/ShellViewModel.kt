@@ -113,8 +113,16 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       nativeReady = true
       _installState.value = InstallState.Idle
     } catch (e: Exception) {
-      Log.e(TAG, "Native bootstrap failed", e)
-      _installState.value = InstallState.Failed("Native setup failed: ${e.message}")
+      Log.e(TAG, "SA4C native bootstrap failed", e)
+      runCatching {
+        File(files, "bootstrap.log").appendText(
+          "\\n[SA4C bootstrap failure] ${java.time.Instant.now()}\\n" +
+            (e.stackTraceToString()) + "\\n"
+        )
+      }
+      _installState.value = InstallState.Failed(
+        "SA4C setup could not finish. Diagnostic details are saved in bootstrap.log."
+      )
     }
   }
 
