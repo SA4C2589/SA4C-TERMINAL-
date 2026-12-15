@@ -5,7 +5,7 @@ TOOL="$ROOT/tools/environment/env-report.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 sh -n "$TOOL"
-OUTPUT=$(cd "$TMP" && sh "$TOOL")
+OUTPUT=$(cd "$TMP" && SHELL="$TMP/private-shell" sh "$TOOL")
 printf '%s\n' "$OUTPUT" | grep -q '^SA4C Environment Report$'
 printf '%s\n' "$OUTPUT" | grep -q '^Shell: '
 printf '%s\n' "$OUTPUT" | grep -q '^Dependency go '
