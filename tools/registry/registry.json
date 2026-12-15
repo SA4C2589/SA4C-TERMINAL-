@@ -86,7 +86,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-run"
+        "test_status": "wrapper-tests-passed-local-harness"
       }
     }
   ]
