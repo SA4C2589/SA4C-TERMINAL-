@@ -24,7 +24,7 @@
       "execution": {"interface": "posix-shell", "command": "sh"},
       "requirements": [{"type": "command", "name": "sh", "minimum_version": null}],
       "permissions": {"network": "none", "filesystem": "read-current-directory-and-platform-metadata", "elevation": "never"},
-      "status": {"distribution": "repository", "integration": "standalone", "test_status": "smoke-tests-pending"}
+      "status": {"distribution": "repository", "integration": "standalone", "test_status": "shell-syntax-and-smoke-tests-passed"}
     }
   ]
 }
