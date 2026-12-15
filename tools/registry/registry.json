@@ -88,6 +88,35 @@
         "integration": "standalone",
         "test_status": "wrapper-tests-passed-local-harness"
       }
+    },
+    {
+      "id": "sa4c.files.inspect",
+      "name": "Read-only File Inspector",
+      "description": "Reports metadata and prints a bounded text preview for one explicitly named regular file.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-inspect.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-executed"
+      }
     }
   ]
 }
