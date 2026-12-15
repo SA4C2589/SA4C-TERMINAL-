@@ -31,14 +31,14 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| D11-T12 | Add Android Storage Access Framework export/import for a selected Linux rootfs. Export uses the existing app-managed backup script; import extracts into a staging directory with bounded entry/expanded-size limits, checks the SA4C marker and distribution identity, preserves the previous rootfs, and asks for confirmation before replacing the current environment. | `7c2b2420834070eced9666a16dd5bae5881d7fdf`, `d97f1e6572daf7cf86e03831bccffd09dcb913eb`, `fb0eaaa8e138715d0bdddd19a2488be989d462e1`, `61b218682bcc1ed682e5a5d57289f774c9d7170e`, `a0d2bf7e1a276d0e72e512ad957f85f7c25bc5ad`, `c3b537d171e9b8a362daaf2c43d11c228d0dc21e` | Implementation committed; Android compile, automated import/export tests, and device validation are pending. Not counted as complete yet. |
+| D11-T12 | Add Android Storage Access Framework export/import for a selected Linux rootfs. Export uses the existing app-managed backup script; import extracts into a staging directory with bounded entry/expanded-size limits, checks the SA4C marker and distribution identity, preserves the previous rootfs, and asks for confirmation before replacing the current environment. | `7c2b2420834070eced9666a16dd5bae5881d7fdf`, `d97f1e6572daf7cf86e03831bccffd09dcb913eb`, `fb0eaaa8e138715d0bdddd19a2488be989d462e1`, `61b218682bcc1ed682e5a5d57289f774c9d7170e`, `a0d2bf7e1a276d0e72e512ad957f85f7c25bc5ad`, `c3b537d171e9b8a362daaf2c43d11c228d0dc21e` | Implementation committed; the backup helper passes a local Kotlin syntax/type check against lightweight API stubs. A real Android/Compose Gradle compile, automated import/export tests, and device validation are still pending. Not counted as complete yet. |
 
 ## Backup/restore scope and limitations
 
 - Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
 - Existing `sa4c-restore` validates gzip integrity and archive path traversal, extracts into staging, and preserves the previous rootfs during replacement.
 - Host regression test executed on 2026-12-15: gzip archive creation and integrity, marker presence, restore round-trip, preservation of the pre-restore rootfs, and corrupt-archive rejection without changing the active rootfs all passed.
-- SAF document-picker controls and Kotlin import/export handling are now committed, but they have not yet been compile-verified or tested on an Android device.
+- SAF document-picker controls and Kotlin import/export handling are committed. The helper was syntax/type-checked with lightweight stubs, but no real Android/Compose Gradle build or Android-device test has run. No APK build was triggered.
 - Import rejects archives without the selected distro's expected `ID` in `etc/os-release`, and staging extraction is bounded to 500,000 entries, 16 GiB per entry, and 64 GiB expanded data.
 - Do not call backup/restore fully device-verified until Android/PRoot testing is completed.
 
