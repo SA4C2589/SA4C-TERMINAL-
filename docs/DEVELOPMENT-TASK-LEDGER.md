@@ -20,10 +20,11 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T03 | Integrate first-run ARM64 bootstrap retrieval from the GitHub Release: publish archive metadata (size and SHA-256), configure the Release endpoint, and verify package identity, archive size and checksum before handing the archive to the installer. | `1beea3b786539991be146b0b711ea6541e1bceb4` | Diff and affected source/docs reviewed; signature-authenticity limitation explicitly documented |
 | D11-T04 | Keep detailed bootstrap failure diagnostics in the app-private `bootstrap.log` while showing users a short SA4C-branded error message instead of exposing stack traces in the UI. | `bc1c42e60356579ca540ce74aabea8a98c386c70` | Historical diff reviewed and current implementation confirmed in `ShellViewModel.kt` |
 | D11-T05 | Connect first-run setup to the verified remote bootstrap downloader when no bundled archive exists; expose download/install progress, retain bundled-asset support, and remove the temporary downloaded archive after installation. | `3ccd5f15e5675a3b11ebc0943e67604202b21cc6` | Historical diff reviewed; current first-run setup flow inspected in `ShellViewModel.kt` |
+| D11-T06 | Add a built-in, restricted local HTML preview: resolve files only inside SA4C home/distro storage, enforce a 2 MiB limit, disable JavaScript/file/content/network access in WebView, and expose the preview through terminal and workspace flows. | `441d1125991a96f7830af3d2fdfa128f6f2c49f0` | Historical feature diff and current policy/tests/docs inspected; tests not executed in this review |
 
 ## Progress
 
-- Verified distinct tasks recorded: 5
+- Verified distinct tasks recorded: 6
 - Target: 120
 - Historical task audit: pending
 - APK build: deferred until 120 verified tasks are complete
