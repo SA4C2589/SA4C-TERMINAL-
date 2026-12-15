@@ -1,0 +1,4 @@
+#!/system/bin/sh
+# Compatibility alias; the supported SA4C command is sa.
+echo "Notice: use 'sa' for the SA4C package manager." >&2
+exec "$(dirname "$0")/sa" "$@"

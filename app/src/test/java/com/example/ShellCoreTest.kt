@@ -1,0 +1,107 @@
+package com.example
+
+import com.example.shell.FsOps
+import com.example.shell.ReleaseIndex
+import com.example.shell.RootfsResolver
+import com.example.shell.TarGz
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShellCoreTest {
+
+  private val fs =
+    object : FsOps {
+      override fun symlink(target: String, link: File) {
+        Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(target))
+      }
+
+      override fun chmod(file: File, mode: Int) {}
+
+      override fun readlink(file: File): String? =
+        if (Files.isSymbolicLink(file.toPath())) Files.readSymbolicLink(file.toPath()).toString() else null
+    }
+
+  private fun header(name: String, type: Char, size: Int, link: String = ""): ByteArray {
+    val h = ByteArray(512)
+    fun put(off: Int, s: String) = s.toByteArray().copyInto(h, off)
+    put(0, name)
+    put(100, "0000644\u0000")
+    put(124, String.format("%011o\u0000", size))
+    h[156] = type.code.toByte()
+    put(157, link)
+    put(257, "ustar\u000000")
+    for (i in 148 until 156) h[i] = ' '.code.toByte()
+    val sum = h.sumOf { it.toInt() and 0xFF }
+    put(148, String.format("%06o\u0000 ", sum))
+    return h
+  }
+
+  private fun tarGz(build: ByteArrayOutputStream.() -> Unit): ByteArray {
+    val tar = ByteArrayOutputStream()
+    tar.build()
+    tar.write(ByteArray(1024))
+    val gz = ByteArrayOutputStream()
+    GZIPOutputStream(gz).use { it.write(tar.toByteArray()) }
+    return gz.toByteArray()
+  }
+
+  private fun ByteArrayOutputStream.file(name: String, text: String) {
+    write(header(name, '0', text.length))
+    write(text.toByteArray())
+    write(ByteArray((512 - text.length % 512) % 512))
+  }
+
+  @Test
+  fun `extracts files and symlinks and blocks escapes`() {
+    val data =
+      tarGz {
+        file("top/etc/os-release", "NAME=Test")
+        write(header("top/bin/sh", '2', 0, "/bin/busybox"))
+        file("top/../evil.txt", "bad")
+        write(header("top/link", '2', 0, "/tmp"))
+        file("top/link/pwn.txt", "pwn")
+      }
+    val out = Files.createTempDirectory("tar").toFile()
+    val r = TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
+    assertEquals("NAME=Test", File(out, "etc/os-release").readText())
+    assertEquals("/bin/busybox", Files.readSymbolicLink(File(out, "bin/sh").toPath()).toString())
+    assertFalse(File(out.parentFile, "evil.txt").exists())
+    assertFalse(File("/tmp/pwn.txt").exists())
+    assertTrue(r.skipped >= 1)
+  }
+
+  @Test
+  fun `parses alpine release index`() {
+    val yaml =
+      "-\n  flavor: alpine-minirootfs\n  iso: alpine-minirootfs-3.22.1-aarch64.tar.gz\n  sha256: ABCD\n"
+    val f = ReleaseIndex.findMiniRootfs(yaml)
+    assertNotNull(f)
+    assertEquals("alpine-minirootfs-3.22.1-aarch64.tar.gz", f!!.fileName)
+    assertEquals("abcd", f.sha256)
+    assertNull(ReleaseIndex.findMiniRootfs("nothing here"))
+  }
+
+  @Test
+  fun `picks newest ubuntu base and builds kali and debian sources`() {
+    val h = "a".repeat(64)
+    val sums =
+      "$h *ubuntu-base-24.04-base-arm64.tar.gz\n$h *ubuntu-base-24.04.3-base-arm64.tar.gz\n$h *ubuntu-base-24.04.3-base-amd64.tar.gz\n"
+    val u = RootfsResolver.ubuntuFromSums(sums, "https://x/", "arm64")
+    assertEquals("ubuntu-base-24.04.3-base-arm64.tar.gz", u!!.fileName)
+    assertNull(RootfsResolver.ubuntuFromSums(sums, "https://x/", "armhf"))
+    val name = "kali-nethunter-rootfs-minimal-arm64.tar.xz"
+    val k = RootfsResolver.kaliFromSums("a".repeat(64) + "  " + name + "\n", "arm64")!!
+    assertTrue(k.xz && k.stripComponents == 1 && k.sha256 == "a".repeat(64))
+    assertTrue(RootfsResolver.kaliFromSums("", "arm64") == null)
+    assertEquals(h, RootfsResolver.firstHash("$h  file", 64))
+    assertTrue(RootfsResolver.debian("arm64", h).url.contains("dist-arm64v8"))
+  }
+}
