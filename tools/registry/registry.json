@@ -115,7 +115,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "local-harness-tests-passed"
       }
     }
   ]
