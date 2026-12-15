@@ -28,7 +28,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "mock-wrapper-tests-passed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -57,7 +57,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "shell-syntax-and-smoke-tests-passed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -86,7 +86,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "wrapper-tests-passed-local-harness"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -115,7 +115,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "local-harness-tests-passed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -144,7 +144,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -173,7 +173,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -202,7 +202,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -231,7 +231,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     },
     {
@@ -260,7 +260,7 @@
       "status": {
         "distribution": "repository",
         "integration": "standalone",
-        "test_status": "tests-added-not-yet-executed"
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
     }
   ]
