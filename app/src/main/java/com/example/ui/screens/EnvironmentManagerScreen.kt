@@ -45,6 +45,7 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
   val installed = vm.installedDistros.toSet()
   var pendingRemoval by remember { mutableStateOf<Distro?>(null) }
   var pendingBackupDistro by remember { mutableStateOf<Distro?>(null) }
+  var pendingImportConfirmation by remember { mutableStateOf<Distro?>(null) }
   var backupBusy by remember { mutableStateOf(false) }
   var backupStatus by remember { mutableStateOf<String?>(null) }
   val context = LocalContext.current
@@ -163,10 +164,7 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
                 enabled = !busy,
               ) { Text("Export backup") }
               OutlinedButton(
-                onClick = {
-                  pendingBackupDistro = distro
-                  importLauncher.launch(arrayOf("*/*"))
-                },
+                onClick = { pendingImportConfirmation = distro },
                 enabled = !busy,
               ) { Text("Import backup") }
             }
@@ -217,6 +215,28 @@ fun EnvironmentManagerScreen(vm: ShellViewModel, onOpenShell: () -> Unit) {
       }
       InstallState.Idle -> Unit
     }
+  }
+
+  pendingImportConfirmation?.let { distro ->
+    AlertDialog(
+      onDismissRequest = { pendingImportConfirmation = null },
+      title = { Text("Import ${distro.title} backup?") },
+      text = {
+        Text("The selected backup will replace the current ${distro.title} environment. The current root filesystem will be preserved in app storage so it can be recovered later. Shared home files are not changed.")
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingBackupDistro = distro
+            pendingImportConfirmation = null
+            importLauncher.launch(arrayOf("*/*"))
+          },
+        ) { Text("Choose backup") }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingImportConfirmation = null }) { Text("Cancel") }
+      },
+    )
   }
 
   pendingRemoval?.let { distro ->
