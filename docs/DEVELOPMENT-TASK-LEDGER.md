@@ -41,6 +41,12 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T17 | Align the Android application ID, Tasker broadcast instructions, and package-build workflow with the SA4C package identity `com.sa4c.liton`. | `6cc4526ef74abc5a8e9577a01fcaf4031212686a`, `ed72f057b3ab1a02a17e3e7f00629a4396450d76` | Historical diffs reviewed; current Gradle configuration, `sa4c-tasker` script, and `build-packages.yml` use the SA4C package ID. Build/integration test not run. |
 | D11-T18 | Add a single automatic retry for the full ARM64 bootstrap package build after a transient source/mirror failure, with a delay while retaining already completed package work. | `ed72f057b3ab1a02a17e3e7f00629a4396450d76` | Historical diff reviewed; current `build-packages.yml` contains the one-retry wrapper. Workflow was not rerun during this audit. |
 | D11-T19 | Expand third-party license notices to cover bundled PRoot support libraries and Termux-derived colour themes, including their upstream sources and license obligations. | `d822d6308c661d0a741f7c93f9f0e92eae7a33c1`, `c80a84f4ad8268e3788498b214fd90b5199ad0c6` | Historical diffs reviewed; current `THIRD_PARTY_NOTICES.md` contains both disclosures. This is a documentation/compliance check, not a legal review. |
+| D11-T20 | Add an independent floating terminal service with a movable overlay window, dedicated PTY session, foreground notification, clipboard integration, and explicit overlay-permission flow. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current service and manifest inspected; Android overlay permission and foreground-service behavior not device-tested. |
+| D11-T21 | Add an in-app VNC/RFB desktop client and Compose desktop screen for connecting to the local Linux desktop, rendering frames, and forwarding touch, keyboard, and scroll input. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current `VncRfbClient.kt`, `DesktopScreen.kt`, and navigation integration inspected; live VNC interoperability not tested. |
+| D11-T22 | Add selectable terminal colour themes from bundled properties assets, persist the selected theme, and refresh active terminal sessions when the theme changes. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current theme loading, preference persistence, assets, and picker integration inspected; visual rendering not device-tested. |
+| D11-T23 | Add user-managed terminal shortcuts from `~/.shortcuts`, list available script files, and launch executable scripts directly or non-executable scripts through `sh` in a new terminal tab. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current `ShellViewModel.kt` shortcut discovery/launch and picker integration inspected; execution not device-tested. |
+| D11-T24 | Add an opt-in Tasker/MacroDroid script bridge: `sa4c-tasker enable` creates a private random token, exported broadcast receiver checks the token and script-name allowlist, and disable revokes the token; add receiver validation tests. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current receiver, script, manifest, and unit test inspected; test source not executed in this audit. |
+| D11-T25 | Add an optional QEMU-based Debian VM launcher with architecture selection, package setup, resumable disk download, SHA-512 verification before activation, configurable RAM/CPU/disk size, and loopback-only forwarded ports. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current launcher and guest script inspected; QEMU execution/performance and VM boot not tested on Android. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -60,9 +66,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 18
+- Completed task rows credited toward the milestone: 24
 - Target: 120
-- Remaining completed tasks: 102
+- Remaining completed tasks: 96
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
