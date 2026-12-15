@@ -13,7 +13,7 @@ The runner executes the checks in this order and stops at the first failure:
 1. Registry metadata validation
 2. Registry positive/negative contract tests
 3. Environment Report smoke tests
-5. Runtime Compatibility Probe tests (marker handling, privacy, capability report shape)
+4. Runtime Compatibility Probe tests (marker handling, privacy, capability report shape, CLI behavior)
 5. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
 6. JSON Utility tests
 7. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
