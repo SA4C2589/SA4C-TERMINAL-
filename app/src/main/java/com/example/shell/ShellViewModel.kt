@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.util.Log
+import com.example.BuildConfig
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -98,7 +99,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  /** First start: unpacks the bundled native bootstrap, if this APK has one for this CPU. */
+  /** First start: verifies and installs the bundled or remote SA4C bootstrap on ARM64. */
   private fun setUpNative() {
     val files = ShellEnv.filesDir(ctx)
     if (NativeBootstrap.isInstalled(files)) {
@@ -106,10 +107,35 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       return
     }
     if (NativeBootstrap.ABI !in Build.SUPPORTED_ABIS) return
-    if (NativeBootstrap.ASSET !in ctx.assets.list("").orEmpty()) return
-    _installState.value = InstallState.Running("Setting up native packages", null)
+
+    val bundled = NativeBootstrap.ASSET in ctx.assets.list("").orEmpty()
+    val repository = BuildConfig.SA4C_BOOTSTRAP_BASE_URL.trim()
+    if (!bundled && repository.isBlank()) {
+      _installState.value = InstallState.Failed("SA4C bootstrap source is not configured.")
+      return
+    }
+
+    _installState.value = InstallState.Running("Preparing SA4C bootstrap", null)
+    var downloaded: File? = null
     try {
-      ctx.assets.open(NativeBootstrap.ASSET).use { NativeBootstrap.install(files, it, ShellEnv.build(ctx, native = true)) }
+      val source = if (bundled) {
+        ctx.assets.open(NativeBootstrap.ASSET)
+      } else {
+        downloaded = BootstrapVerifier.downloadVerified(
+          baseUrl = repository,
+          expectedPackage = ctx.packageName,
+          abi = NativeBootstrap.ABI,
+          destination = File(ctx.cacheDir, "sa4c-bootstrap-aarch64.zip"),
+        ) { done, total ->
+          _installState.value = InstallState.Running(
+            "Downloading SA4C bootstrap",
+            if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else null,
+          )
+        }
+        downloaded!!.inputStream()
+      }
+      _installState.value = InstallState.Running("Installing verified SA4C environment", null)
+      source.use { NativeBootstrap.install(files, it, ShellEnv.build(ctx, native = true)) }
       nativeReady = true
       _installState.value = InstallState.Idle
     } catch (e: Exception) {
@@ -117,15 +143,16 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       runCatching {
         File(files, "bootstrap.log").appendText(
           "\n[SA4C bootstrap failure] ${System.currentTimeMillis()}\n" +
-            (e.stackTraceToString()) + "\n"
+            e.stackTraceToString() + "\n"
         )
       }
       _installState.value = InstallState.Failed(
         "SA4C setup could not finish. Diagnostic details are saved in bootstrap.log."
       )
+    } finally {
+      downloaded?.delete()
     }
   }
-
   // ---- sessions ---------------------------------------------------------------------------------
 
   fun newSession(startCommand: String? = null) {
