@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Unit tests for the runtime compatibility report."""
 import importlib.util
+import json
 import os
+import subprocess
+import sys
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "runtime-compat-report.py")
@@ -36,6 +39,26 @@ class RuntimeCompatibilityTests(unittest.TestCase):
     def test_scope_does_not_claim_device_certification(self):
         report = MODULE.build_report({})
         self.assertIn("does not certify", report["scope"])
+
+    def test_json_cli_outputs_parseable_report(self):
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "--json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        parsed = json.loads(result.stdout)
+        self.assertIn("filesystem", parsed)
+
+    def test_cli_rejects_unknown_arguments(self):
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "--unknown"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+        )
+        self.assertEqual(result.returncode, 2)
 
 
 if __name__ == "__main__":
