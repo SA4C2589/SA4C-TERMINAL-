@@ -37,6 +37,8 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T13 | Expand `TarGz` regression coverage for maximum entry count, per-entry byte limits, total expanded-byte limits, and truncated file bodies; align traversal-path coverage with the extractor's reject-archive policy. | `62559d8d39ff6687d72d0bda140ab9ff8aa20681`, `f3c68c0db3e972b11fb0ea9a34c169a1b460f43d` | Regression scenarios compiled and executed in a local Kotlin host harness; all 6 `ShellCoreTest` scenarios passed. Android Gradle/JUnit integration remains pending. |
 | D11-T14 | Improve CI build diagnostics and runner reliability: preserve APK/package build logs, surface concise failure annotations in GitHub Actions, and replace unsafe upstream disk cleanup with targeted runner cleanup that preserves Docker's container image blob store. | `470c565d8f5fc7ba5ed6d247c2ce24254cbd0bf9` | Historical workflow diff reviewed; current `build-apk.yml` and `build-packages.yml` contain the changes. No workflow rerun triggered during this audit. |
 | D11-T15 | Make bootstrap package builds more resilient to flaky optional sources: skip only designated optional packages when downloads fail, try verified GNU mirrors for nano while preserving the recipe checksum, and retain a backup artifact of built packages for recovery. | `bc8425472121ea144e54db8da6534b46bf649f25` | Historical diff reviewed; current `build-packages.yml` confirms optional-package fallback, mirror fallback and package artifact retention. Workflow was not rerun during this audit. |
+| D11-T16 | Make the terminal command picker aware of the native SA4C bootstrap: show native package-management and environment commands when the native bootstrap is ready, while retaining the legacy command list otherwise. | `baf4df5f43a25ad1d8779b4565f443a255ca8aac` | Historical diff reviewed; current `ShellScreen.kt` confirms the native-ready conditional and command list. Android UI interaction was not device-tested. |
+| D11-T17 | Align the Android application ID and Tasker broadcast instructions with the SA4C package identity `com.sa4c.liton`, so external Tasker integrations target the actual installed app package. | `6cc4526ef74abc5a8e9577a01fcaf4031212686a` | Historical diff reviewed; current Gradle configuration and `sa4c-tasker` script both contain the SA4C package ID and no longer contain the previous ID. Build/integration test not run. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -56,9 +58,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 14
+- Completed task rows credited toward the milestone: 16
 - Target: 120
-- Remaining completed tasks: 106
+- Remaining completed tasks: 104
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
