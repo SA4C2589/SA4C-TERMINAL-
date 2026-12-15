@@ -11,7 +11,9 @@ else
   printf '%s\n' 'Kernel / userspace: uname unavailable'
 fi
 
-printf 'Shell: %s\n' "${SHELL:-unknown}"
+SHELL_NAME=${SHELL##*/}
+[ -n "$SHELL_NAME" ] || SHELL_NAME=unknown
+printf 'Shell: %s\n' "$SHELL_NAME"
 printf '%s\n' 'Current directory: not disclosed'
 
 if command -v getprop >/dev/null 2>&1; then
