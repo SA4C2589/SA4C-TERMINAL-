@@ -53,6 +53,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T29 | Add tar extractor regression tests for hard links: confirm a valid in-root hard link can be restored from an earlier regular file, and reject a hard-link target that traverses outside the extraction root without creating an external file. | `eea8027e7fbdf0e3bc4346120d4e7d08bce80917` | Two JVM regression cases committed and read back from `second-edition`; test execution and Android build not run. |
 | D11-T30 | Extend terminal ANSI SGR rendering to support standard background colors (normal and bright palettes), foreground palette code 90, and independent reset codes for bold, italic, underline, and background; add JVM regression tests for combined styles and resets. | `4e96a0377cb58bf3aaada7cfe7388557d0ce8082`, `ff0c6f6f5bce3b3a8669fcd27709f14ba4122378` | Parser implementation and three JVM test cases committed and read back from `second-edition`; tests have not been executed. |
 | D11-T31 | Correct VT100 carriage-return normalization so a bare CR replaces only the current output line instead of discarding earlier lines; preserve CRLF line breaks and retain the latest same-line progress update. Add three JVM regression tests for multiline output, CRLF, and progress updates. | `a92e812fb66f8bc0f2bb75ff2e1f31544cd85d23`, `ec0af19900bec30918db30613718bb38de3ffc9c`, `a0e8d0bd3a8946fed6d9cd5b7ba0f89d75d439ce` | Parser fix and three regression cases committed and read back from `second-edition`; Gradle tests and Android runtime not executed. |
+| D11-T32 | Secure the built-in curl `-o` download destination: resolve output paths canonically, reject paths outside the selected working directory (including traversal and symlink escapes), and add parent-directory support with a second path check before writing. Add JVM regression tests for valid nested paths, traversal/absolute paths, and external symlinks. | `4b3cb336c8a98ab207024a701194528d4516d06b`, `cbc73e3717a901a728c415dd89701064cf0e7a04`, `d46a6e6ef7cf73a5078cd87ae0140b7344ae7db7` | Curl path guard and three regression tests committed and read back from `second-edition`; Gradle tests and live HTTP download not executed. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -72,9 +73,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 30
+- Completed task rows credited toward the milestone: 31
 - Target: 120
-- Remaining completed tasks: 90
+- Remaining completed tasks: 89
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
