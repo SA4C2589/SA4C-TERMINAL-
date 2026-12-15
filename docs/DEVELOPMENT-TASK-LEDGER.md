@@ -19,10 +19,11 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T02 | Add per-Linux-environment storage usage display to Environment Manager, calculating installed rootfs size on the IO dispatcher and showing a calculating state while the scan runs. | `7bb5fe2e59e2929cb3eb297a687b3c4267116273` | Existing implementation reviewed; helper and UI logic inspected |
 | D11-T03 | Integrate first-run ARM64 bootstrap retrieval from the GitHub Release: publish archive metadata (size and SHA-256), configure the Release endpoint, and verify package identity, archive size and checksum before handing the archive to the installer. | `1beea3b786539991be146b0b711ea6541e1bceb4` | Diff and affected source/docs reviewed; signature-authenticity limitation explicitly documented |
 | D11-T04 | Keep detailed bootstrap failure diagnostics in the app-private `bootstrap.log` while showing users a short SA4C-branded error message instead of exposing stack traces in the UI. | `bc1c42e60356579ca540ce74aabea8a98c386c70` | Historical diff reviewed and current implementation confirmed in `ShellViewModel.kt` |
+| D11-T05 | Connect first-run setup to the verified remote bootstrap downloader when no bundled archive exists; expose download/install progress, retain bundled-asset support, and remove the temporary downloaded archive after installation. | `3ccd5f15e5675a3b11ebc0943e67604202b21cc6` | Historical diff reviewed; current first-run setup flow inspected in `ShellViewModel.kt` |
 
 ## Progress
 
-- Verified distinct tasks recorded: 4
+- Verified distinct tasks recorded: 5
 - Target: 120
 - Historical task audit: pending
 - APK build: deferred until 120 verified tasks are complete
