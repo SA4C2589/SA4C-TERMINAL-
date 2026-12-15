@@ -26,5 +26,6 @@ run_step "Environment Report" sh tools/tests/test-env-report.sh
 run_step "Go Runner" sh tools/tests/test-go-runner.sh
 run_step "JSON Utility" sh tools/tests/test-json-tool.sh
 run_step "Read-only File Inspector" sh tools/tests/test-file-inspect.sh
+run_step "Read-only Directory Listing" sh tools/tests/test-dir-list.sh
 
 printf '\n%s\n' "PASS: all standalone Tools System test groups completed."
