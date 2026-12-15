@@ -28,8 +28,9 @@ The host should load the repository registry JSON and create the manager with:
 1. the registry JSON string;
 2. the canonical `tools/` directory (entrypoints are relative to this directory);
 3. a command-availability check backed by the active environment;
-4. a permission gate that applies the user's approved permissions; and
-5. a `ShellToolAdapter` backed by the app's existing shell/session runner.
+4. a command-version check that verifies each declared `minimum_version` (if no verifier is supplied, version-constrained dependencies fail closed);
+5. a permission gate that applies the user's approved permissions; and
+6. a `ShellToolAdapter` backed by the app's existing shell/session runner.
 
 Do not wire this callback to a new `ProcessBuilder` or run a command string from user
 input. The manager only emits a quoted command for the validated registry entrypoint.
@@ -41,7 +42,7 @@ and on-device execution tests pass.
 
 - Only the `posix-shell` interface with command `sh` is currently accepted.
 - Tool entrypoints must resolve inside the configured tools root after canonicalization.
-- Unknown dependency types fail closed. Missing command dependencies fail before execution.
+- Unknown dependency types fail closed. Missing commands and unmet minimum versions fail before execution. The host must supply the version-check callback for tools with a `minimum_version`.
 - Elevated tools are rejected during registry parsing.
 - The permission gate is mandatory and defaults to the host's explicit policy; there is
   no implicit grant in this package.
