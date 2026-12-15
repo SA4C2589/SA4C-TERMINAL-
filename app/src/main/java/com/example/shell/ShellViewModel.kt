@@ -226,13 +226,19 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     v.handleKeyCode(keyCode, consumeMods())
   }
 
-  /** Sends literal text; Ctrl/Alt toggles apply to the first character. */
+  /** Sends literal text; Ctrl/Alt toggles apply to the first character only. */
   fun sendText(text: String) {
     val v = activeView ?: return
     var i = 0
+    var ctrl = ctrlOn
+    var alt = altOn
+    ctrlOn = false
+    altOn = false
     while (i < text.length) {
       val cp = text.codePointAt(i)
-      v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, false, false)
+      v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, ctrl, alt)
+      ctrl = false
+      alt = false
       i += Character.charCount(cp)
     }
   }
