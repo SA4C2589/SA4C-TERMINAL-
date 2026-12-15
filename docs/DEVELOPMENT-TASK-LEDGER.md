@@ -49,6 +49,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T25 | Add an optional QEMU-based Debian VM launcher with architecture selection, package setup, resumable disk download, SHA-512 verification before activation, configurable RAM/CPU/disk size, and loopback-only forwarded ports. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current launcher and guest script inspected; QEMU execution/performance and VM boot not tested on Android. |
 | D11-T26 | Persist the user-selected terminal font size in app preferences, restore it on the next app launch, and clamp stored values to the supported 8–30 sp range so invalid/stale preferences cannot produce an unusable text size. | `cf2fad56a4ea7fb1242d7a773a5c538271ee0bdb` | Source change committed and read back from `second-edition`; persistence logic inspected. Android restart/UI behavior and Gradle tests not run. |
 | D11-T27 | Fix virtual text entry so the terminal Ctrl/Alt toggles are passed to the first Unicode code point typed, then cleared so the remaining characters are entered normally; this aligns typed-text behavior with the existing modifier-key contract. | `5328cd3022f5088f27fca8ba58c3c19aca3b5d4f` | Updated source committed and read back from `second-edition`; modifier consumption logic inspected. Android keyboard interaction and Gradle tests not run. |
+| D11-T28 | Add isolated JVM regression coverage for one-shot terminal Ctrl/Alt state: both modifiers apply to the first code point only, subsequent reads are clear, and independently disabled modifiers stay disabled. Extract the state holder so the behavior can be tested without Android UI dependencies. | `631c2efeebb2485c5bb3b1b3c463dd60a5f92568`, `1059d36f851feab90e0e7c7758847addbe8b67ee`, `f3b450b1293ce8a53b3553050b243ab4f9b59dde` | Helper and two JVM test cases committed and read back from `second-edition`; tests have not been executed because no Gradle test run was started. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -68,9 +69,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 26
+- Completed task rows credited toward the milestone: 27
 - Target: 120
-- Remaining completed tasks: 94
+- Remaining completed tasks: 93
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
