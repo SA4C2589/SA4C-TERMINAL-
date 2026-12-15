@@ -1,0 +1,35 @@
+# Tools System Test Suite
+
+## Run everything
+
+From the repository root:
+
+```sh
+sh tools/tests/run-all-tests.sh
+```
+
+The runner executes the checks in this order and stops at the first failure:
+
+1. Registry metadata validation
+2. Registry positive/negative contract tests
+3. Environment Report smoke tests
+4. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
+5. JSON Utility tests
+
+## Requirements
+
+- POSIX-compatible `sh`
+- Python 3
+- Standard POSIX utilities used by the test scripts (`grep`, `cmp`, `mktemp`)
+
+No network access, Android device, root access, or installed Go toolchain is required for this standalone suite.
+
+## What the suite does not prove
+
+- It does not run Android Gradle unit tests or instrumentation tests.
+- It does not verify the Android Tool Manager adapter or terminal dispatcher integration.
+- The Go Runner test uses a mock executable; it does not validate a real Go installation.
+- Host POSIX success does not guarantee compatibility with every Android/PRoot environment.
+- Registry contract tests use the checked-out registry and its declared entrypoint files; they are not a security audit.
+
+Run device-specific and Android project tests separately before declaring on-device integration complete.
