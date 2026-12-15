@@ -52,6 +52,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T28 | Add isolated JVM regression coverage for one-shot terminal Ctrl/Alt state: both modifiers apply to the first code point only, subsequent reads are clear, and independently disabled modifiers stay disabled. Extract the state holder so the behavior can be tested without Android UI dependencies. | `631c2efeebb2485c5bb3b1b3c463dd60a5f92568`, `1059d36f851feab90e0e7c7758847addbe8b67ee`, `f3b450b1293ce8a53b3553050b243ab4f9b59dde` | Helper and two JVM test cases committed and read back from `second-edition`; tests have not been executed because no Gradle test run was started. |
 | D11-T29 | Add tar extractor regression tests for hard links: confirm a valid in-root hard link can be restored from an earlier regular file, and reject a hard-link target that traverses outside the extraction root without creating an external file. | `eea8027e7fbdf0e3bc4346120d4e7d08bce80917` | Two JVM regression cases committed and read back from `second-edition`; test execution and Android build not run. |
 | D11-T30 | Extend terminal ANSI SGR rendering to support standard background colors (normal and bright palettes), foreground palette code 90, and independent reset codes for bold, italic, underline, and background; add JVM regression tests for combined styles and resets. | `4e96a0377cb58bf3aaada7cfe7388557d0ce8082`, `ff0c6f6f5bce3b3a8669fcd27709f14ba4122378` | Parser implementation and three JVM test cases committed and read back from `second-edition`; tests have not been executed. |
+| D11-T31 | Correct VT100 carriage-return normalization so a bare CR replaces only the current output line instead of discarding earlier lines; preserve CRLF line breaks and retain the latest same-line progress update. Add three JVM regression tests for multiline output, CRLF, and progress updates. | `a92e812fb66f8bc0f2bb75ff2e1f31544cd85d23`, `ec0af19900bec30918db30613718bb38de3ffc9c`, `a0e8d0bd3a8946fed6d9cd5b7ba0f89d75d439ce` | Parser fix and three regression cases committed and read back from `second-edition`; Gradle tests and Android runtime not executed. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -71,9 +72,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 29
+- Completed task rows credited toward the milestone: 30
 - Target: 120
-- Remaining completed tasks: 91
+- Remaining completed tasks: 90
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
