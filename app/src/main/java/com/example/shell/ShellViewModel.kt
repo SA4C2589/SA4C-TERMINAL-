@@ -48,13 +48,14 @@ import kotlinx.coroutines.withContext
 class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   private val ctx: Context = application.applicationContext
+  private val prefs = ctx.getSharedPreferences("sa4c_shell", Context.MODE_PRIVATE)
   val installer = LinuxInstaller(ctx)
 
   val sessions = mutableStateListOf<TerminalSession>()
   var activeIndex by mutableIntStateOf(0)
   var ctrlOn by mutableStateOf(false)
   var altOn by mutableStateOf(false)
-  var fontSp by mutableIntStateOf(12)
+  var fontSp by mutableIntStateOf(prefs.getInt("font_sp", 12).coerceIn(8, 30))
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
   var installingDistro by mutableStateOf<Distro?>(null)
@@ -63,7 +64,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   var nativeReady by mutableStateOf(false)
   var crashed by mutableStateOf(false)
   var wakeLock by mutableStateOf(false)
-  private val prefs = ctx.getSharedPreferences("sa4c_shell", Context.MODE_PRIVATE)
   var theme by mutableStateOf(prefs.getString("theme", null))
 
   private val _storageRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -289,7 +289,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun changeFont(delta: Int) {
-    fontSp = (fontSp + delta).coerceIn(8, 30)
+    val next = (fontSp + delta).coerceIn(8, 30)
+    if (next == fontSp) return
+    fontSp = next
+    prefs.edit().putInt("font_sp", next).apply()
   }
 
   // ---- colour themes and shortcuts -----------------------------------------------------------
