@@ -34,6 +34,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T09 | Bundle the ARM64 PRoot runtime, loader and supporting libraries in app assets; install them into the private SA4C prefix and configure distro launchers to use the bundled loader/runtime instead of downloading PRoot during environment setup. | `e21bb4716d9cb37de3b2ab723007a20e93d9a322` | Historical diff and current `LinuxInstaller.kt`/`sa4c-distro` implementation inspected; Android runtime not device-tested |
 | D11-T10 | Fix terminal renderer initialization ordering: set text size before applying the optional typeface, because text-size setup creates the renderer that typeface setup accesses. | `e0080db4d2b8c05484b602a09f6a8684ee7afe4a` | Historical diff reviewed and current `ShellScreen.kt` ordering confirmed; Android UI runtime not device-tested |
 | D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Test executed in a Linux host container on 2026-12-15; PASS for all four assertions. Android-device/SAF validation remains pending |
+| D11-T13 | Expand `TarGz` regression coverage for maximum entry count, per-entry byte limits, total expanded-byte limits, and truncated file bodies; align traversal-path coverage with the extractor's reject-archive policy. | `62559d8d39ff6687d72d0bda140ab9ff8aa20681`, `f3c68c0db3e972b11fb0ea9a34c169a1b460f43d` | Regression scenarios compiled and executed in a local Kotlin host harness; all 6 `ShellCoreTest` scenarios passed. Android Gradle/JUnit integration remains pending. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -45,7 +46,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| D11-T13 | Expand `TarGz` regression coverage for maximum entry count, per-entry byte limits, total expanded-byte limits, and truncated file bodies. | `62559d8d39ff6687d72d0bda140ab9ff8aa20681` | Tests authored and committed; execution and Android/Gradle test compilation are pending. Not counted as complete. |
 
 ## Backup/restore scope and limitations
 
@@ -54,13 +54,14 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Host regression test executed on 2026-12-15: gzip archive creation and integrity, marker presence, restore round-trip, preservation of the pre-restore rootfs, and corrupt-archive rejection without changing the active rootfs all passed.
 - SAF document-picker controls, Kotlin import/export handling, and a confirmed rollback action are committed. The rollback path preserves both rootfs copies and validates the saved distro identity. The helper passed a Kotlin compiler check against lightweight Android/API stubs; the host shell backup/restore regression test and a rollback harness both passed. No real Android/Compose Gradle build, SAF provider integration test, or Android-device test has run. No APK build was triggered.
 - Import rejects archives without the selected distro's expected `ID` in `etc/os-release`, and staging extraction is bounded to 500,000 entries, 16 GiB per entry, and 64 GiB expanded data.
+- `TarGz` regression scenarios for entry count, per-entry size, expanded size, truncation, traversal rejection, and safe symlink handling were compiled and executed in a local Kotlin host harness; all 6 test methods passed. This was not a Gradle/JUnit Android build.
 - Do not call backup/restore fully device-verified until Android/PRoot testing is completed.
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 11
+- Completed task rows credited toward the milestone: 12
 - Target: 120
-- Remaining completed tasks: 109
+- Remaining completed tasks: 108
 - Historical task audit: pending
-- In-progress task rows not yet credited: 2
+- In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
