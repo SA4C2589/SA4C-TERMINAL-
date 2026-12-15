@@ -35,6 +35,9 @@ class RuntimeCompatibilityTests(unittest.TestCase):
         self.assertIn("stat_follow_symlinks_false", report["filesystem"])
         self.assertIn("o_nofollow_constant", report["filesystem"])
         self.assertIn("o_directory_constant", report["filesystem"])
+        self.assertIn("symlink_open_no_follow", report["filesystem"])
+        self.assertIn(report["filesystem"]["symlink_open_no_follow"],
+                      ("supported", "unsupported", "blocked", "followed", "unknown"))
 
     def test_scope_does_not_claim_device_certification(self):
         report = MODULE.build_report({})
