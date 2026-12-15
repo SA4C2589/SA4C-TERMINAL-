@@ -1,9 +1,19 @@
 # Bootstrap status
 
-The Android app's first-run setup now supports a remote signed bootstrap when no bundled archive exists. The app checks the package ID, ECDSA manifest signature, archive size and SHA-256 before staged extraction. The configured ARM64 repository is the GitHub Pages project URL.
+## Completed in source
 
-The source archive is the user-supplied SA4C distro source with the app ID and repository URL corrected and generated public signing keys included. No private key is included.
+- The Android first-run path can use a bundled bootstrap or download a remote ARM64 archive.
+- The remote path verifies HTTPS, signed manifest, application ID, archive size and SHA-256 before staged extraction.
+- The generated ECDSA public key is embedded in the app verifier and committed separately at `sa4c-distro/keys/bootstrap-ec-pub.pem`.
+- The generated GPG public key is committed at `sa4c-distro/packages/sa-keyring/sa4c.gpg`.
+- Bootstrap failure details are kept in app-private `bootstrap.log`; the UI displays a short SA4C-branded message.
 
-Remaining external setup: add the three GitHub Actions secrets from the private handoff file and enable GitHub Pages with the GitHub Actions source. Then run the manual **Build SA4C Bootstrap** workflow with `phase=base`. This package build is intentionally not triggered automatically and no APK build is run.
+## Still blocked
 
-The first real build still needs validation against the current upstream package-builder and bootstrap generator. A successful workflow run and a device first-install test are required before calling the bootstrap fully verified.
+- The full user-supplied distro source tree and a working bootstrap build/deploy workflow are not yet committed. An attempted archive transfer was incomplete and was removed rather than leaving a corrupt build input.
+- No signed bootstrap ZIP or apt repository has been built or published.
+- GitHub Actions repository secrets and GitHub Pages settings cannot be written through the connected GitHub functions available in this session.
+
+The app is configured for `com.sa4c.liton`, ARM64, and `https://sa4c2589.github.io/SA4C-TERMINAL-`. To finish, the source tree must be committed, the three private signing values must be added as repository Actions secrets, GitHub Pages must be enabled for GitHub Actions, then the bootstrap workflow must be run and the resulting archive tested on an Android device.
+
+No APK build or GitHub Actions package build has been run. Do not call the bootstrap fully operational until the workflow succeeds and first-install/device testing passes.
