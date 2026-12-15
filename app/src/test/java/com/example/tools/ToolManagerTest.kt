@@ -82,7 +82,7 @@ class ToolManagerTest {
   }
 
   @Test fun enforcesMinimumDependencyVersion() {
-    val versioned = registry.replace("\"minimum_version\":null", "\"minimum_version\":\"3.8\"")
+    val versioned = registry.replace(""" "minimum_version":null """.trim(), """ "minimum_version":"3.8" """.trim())
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     createEntrypoint(root)
     val blocked = ToolManager(versioned, root, { true }, ToolPermissionGate { true },
@@ -115,7 +115,7 @@ class ToolManagerTest {
   }
 
   @Test fun failsClosedWhenVersionProbeThrows() {
-    val versioned = registry.replace("\"minimum_version\":null", "\"minimum_version\":\"3.8\"")
+    val versioned = registry.replace(""" "minimum_version":null """.trim(), """ "minimum_version":"3.8" """.trim())
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     createEntrypoint(root)
     val manager = ToolManager(versioned, root, { true }, ToolPermissionGate { true },
