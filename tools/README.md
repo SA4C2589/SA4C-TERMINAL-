@@ -26,6 +26,10 @@ This directory is the independent home for reusable command-line tools and helpe
 
 Directories are added incrementally as their first tool or documentation is introduced.
 
+## Available tools
+
+- [Go Language Runner](developer/GO-RUNNER.md): run a local Go source file or package directory using an already-installed Go toolchain. No automatic installation or app integration.
+
 ## Tool implementation checklist
 
 For each tool:
