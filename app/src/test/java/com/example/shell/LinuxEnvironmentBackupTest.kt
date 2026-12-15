@@ -1,0 +1,133 @@
+package com.example.shell
+
+import android.content.ContextWrapper
+import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class LinuxEnvironmentBackupTest {
+  private fun header(name: String, size: Int): ByteArray {
+    val h = ByteArray(512)
+    fun put(offset: Int, value: String) = value.toByteArray().copyInto(h, offset)
+    put(0, name)
+    put(100, "0000644\u0000")
+    put(124, String.format("%011o\u0000", size))
+    h[156] = '0'.code.toByte()
+    put(257, "ustar\u000000")
+    for (i in 148 until 156) h[i] = ' '.code.toByte()
+    val checksum = h.sumOf { it.toInt() and 0xFF }
+    put(148, String.format("%06o\u0000 ", checksum))
+    return h
+  }
+
+  private fun archive(vararg entries: Pair<String, String>): ByteArray {
+    val tar = ByteArrayOutputStream()
+    entries.forEach { (name, value) ->
+      val body = value.toByteArray()
+      tar.write(header(name, body.size))
+      tar.write(body)
+      tar.write(ByteArray((512 - body.size % 512) % 512))
+    }
+    tar.write(ByteArray(1024))
+    val gzip = ByteArrayOutputStream()
+    GZIPOutputStream(gzip).use { it.write(tar.toByteArray()) }
+    return gzip.toByteArray()
+  }
+
+  private fun fixture(): Triple<File, LinuxInstaller, LinuxEnvironmentBackup> {
+    val root = Files.createTempDirectory("sa4c-backup-test").toFile()
+    val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+      override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+      override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+    }
+    val installer = LinuxInstaller(context)
+    return Triple(root, installer, LinuxEnvironmentBackup(context, installer))
+  }
+
+  private fun createInstalledRoot(installer: LinuxInstaller, content: String = "before-import") {
+    val root = installer.rootfsDir(Distro.DEBIAN)
+    File(root, "etc").mkdirs()
+    File(root, ".sa4c-installed").writeText("default\n")
+    File(root, "etc/os-release").writeText("ID=debian\n")
+    File(root, "etc/sa4c.conf").writeText(content)
+  }
+
+  private fun writeArchive(root: File, distroId: String = "debian"): File {
+    val file = File(root, "backup.tar.gz")
+    file.writeBytes(
+      archive(
+        ".sa4c-installed" to "default\n",
+        "etc/os-release" to "ID=$distroId\n",
+        "etc/sa4c.conf" to "from-import\n",
+      ),
+    )
+    return file
+  }
+
+  @Test
+  fun `imports a matching distro and preserves the previous rootfs`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val source = writeArchive(temp)
+      backup.restore(Distro.DEBIAN, Uri.fromFile(source))
+
+      val active = installer.rootfsDir(Distro.DEBIAN)
+      val previous = File(active.parentFile, "debian.pre-restore-backup")
+      assertEquals("from-import\n", File(active, "etc/sa4c.conf").readText())
+      assertEquals("before-import", File(previous, "etc/sa4c.conf").readText())
+      assertTrue(backup.hasPreviousBackup(Distro.DEBIAN))
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `rejects a backup for another distro without changing the active rootfs`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val source = writeArchive(temp, distroId = "ubuntu")
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.restore(Distro.DEBIAN, Uri.fromFile(source))
+      }
+
+      val active = installer.rootfsDir(Distro.DEBIAN)
+      assertEquals("before-import", File(active, "etc/sa4c.conf").readText())
+      assertFalse(File(active.parentFile, "debian.pre-restore-backup").exists())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `rollback restores the previous rootfs and preserves the imported copy`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val source = writeArchive(temp)
+      backup.restore(Distro.DEBIAN, Uri.fromFile(source))
+      backup.rollback(Distro.DEBIAN)
+
+      val active = installer.rootfsDir(Distro.DEBIAN)
+      val replaced = File(active.parentFile, "debian.replaced-import")
+      assertEquals("before-import", File(active, "etc/sa4c.conf").readText())
+      assertEquals("from-import\n", File(replaced, "etc/sa4c.conf").readText())
+      assertFalse(backup.hasPreviousBackup(Distro.DEBIAN))
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+}
