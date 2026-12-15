@@ -150,6 +150,16 @@ class ToolManagerTest {
     assertFalse(result.success)
   }
 
+  @Test fun rejectsSymlinkedEntrypointOutsideToolsRoot() {
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    val outside = Files.createTempFile("sa4c-outside", ".sh")
+    File(root, "utilities").mkdirs()
+    Files.createSymbolicLink(File(root, "utilities/echo.sh").toPath(), outside)
+    val result = manager(root).runTool("sa4c.test.echo")
+    assertEquals(ToolErrorCode.ENTRYPOINT_MISSING, result.errorCode)
+    outside.toFile().delete()
+  }
+
   @Test fun rejectsMissingEntrypointAndUnknownTool() {
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     assertEquals(ToolErrorCode.ENTRYPOINT_MISSING, manager(root).runTool("sa4c.test.echo").errorCode)
