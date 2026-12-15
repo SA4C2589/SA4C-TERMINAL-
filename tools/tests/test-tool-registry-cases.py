@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import json
 import pathlib
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -53,6 +54,27 @@ class RegistryContractTests(unittest.TestCase):
 
     def test_rejects_invalid_registry_version(self):
         self.assert_invalid(lambda d: d.update(registry_version="latest"), "semantic version")
+
+    def test_rejects_symlink_escape(self):
+        data = copy.deepcopy(BASE)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            tools_root = root / "tools"
+            tools_root.mkdir()
+            for item in data["tools"]:
+                target = tools_root / item["entrypoint"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("# fixture\\n", encoding="utf-8")
+            outside = root / "outside.sh"
+            outside.write_text("# outside fixture\\n", encoding="utf-8")
+            entrypoint = tools_root / data["tools"][0]["entrypoint"]
+            entrypoint.unlink()
+            try:
+                entrypoint.symlink_to(outside)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symlinks unavailable in this environment: {exc}")
+            with self.assertRaisesRegex(validator.RegistryValidationError, "escapes tools directory"):
+                validator.validate_registry(data, root=root)
 
 
 if __name__ == "__main__":
