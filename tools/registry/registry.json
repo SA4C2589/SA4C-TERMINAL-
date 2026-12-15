@@ -175,6 +175,35 @@
         "integration": "standalone",
         "test_status": "tests-added-not-yet-executed"
       }
+    },
+    {
+      "id": "sa4c.files.extension-report",
+      "name": "Read-only File Extension Analyzer",
+      "description": "Counts regular files by lowercase extension in one explicitly named directory with bounded scanning and no recursion.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-ext-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-executed"
+      }
     }
   ]
 }
