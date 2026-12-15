@@ -1,5 +1,5 @@
 #!/bin/sh
-# SA4C-TERMINAL Go runner: a small, safe wrapper around the installed Go toolchain.
+# SA4C-TERMINAL Go runner: a small wrapper around the installed Go toolchain.
 set -eu
 usage() {
   cat <<'USAGE'
@@ -13,8 +13,8 @@ Examples:
   sa4c-go run ./cmd/myapp
   sa4c-go run hello.go --name SA4C
 Requirements: Go must already be installed and available on PATH.
-This wrapper does not install Go, download source code, elevate privileges,
-or evaluate user-supplied command strings.
+Module and toolchain auto-downloads are disabled; required dependencies must
+already be available locally. The launched program is not network-sandboxed.
 USAGE
 }
 fail() { printf 'sa4c-go: %s\n' "$*" >&2; exit 2; }
@@ -42,8 +42,8 @@ case "$action" in
         *) fail "source file must have a .go extension: $target" ;;
       esac
     fi
-    # Preserve argument boundaries; never eval or construct a shell command.
-    exec go run "$target" "$@"
+    # Preserve argument boundaries and prohibit automatic dependency/toolchain downloads.
+    GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local exec go run "$target" "$@"
     ;;
   *) usage >&2; fail "unknown command: $action" ;;
 esac
