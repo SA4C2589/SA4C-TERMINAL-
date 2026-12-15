@@ -81,14 +81,14 @@ object BuiltInCliTools {
               val dest = resolveDownloadTarget(workDir, outFileName)
               if (dest == null) {
                 lines.add("curl: refusing output path outside the working directory" to TerminalLineKind.ERROR)
-                return@execute lines
+                return@use lines
               }
               dest.parentFile?.mkdirs()
               // Re-check after creating parents so a pre-existing symlink cannot redirect the write.
               val verifiedDest = resolveDownloadTarget(workDir, outFileName)
               if (verifiedDest == null) {
                 lines.add("curl: refusing output path outside the working directory" to TerminalLineKind.ERROR)
-                return@execute lines
+                return@use lines
               }
               verifiedDest.writeBytes(bodyBytes)
               lines.add("Saved ${bodyBytes.size} bytes to ${verifiedDest.name}" to TerminalLineKind.SUCCESS)
