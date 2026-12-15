@@ -15,9 +15,9 @@ The runner executes the checks in this order and stops at the first failure:
 3. Environment Report smoke tests
 4. Runtime Compatibility Probe tests (marker handling, privacy, capability report shape, CLI behavior)
 5. Go Runner wrapper tests (uses a mock `go` executable; does not compile Go code)
-6. JSON Utility tests
+6. JSON Utility tests (valid/invalid JSON, stdin, source immutability, bounded 10 MiB input)
 7. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
-8. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
+8. Read-only Directory Listing tests (sorting, entry types, bounded output and bounded scanning, symlink target rejection)
 9. Read-only File Name Search tests (case-insensitive matching, bounded results, symlink classification, non-recursive behavior)
 10. Read-only File Extension Analyzer tests (extension grouping, case normalization, dotfiles, symlink exclusion, non-recursion)
 11. Read-only File Size Analyzer tests (size ordering, byte totals, bounded results, symlink exclusion, non-recursion)
@@ -39,4 +39,4 @@ No network access, Android device, root access, or installed Go toolchain is req
 - Host POSIX success does not guarantee compatibility with every Android/PRoot environment.
 - Registry contract tests use the checked-out registry and its declared entrypoint files; they are not a security audit.
 
-Run device-specific and Android project tests separately before declaring on-device integration complete.
+GitHub Actions runs the standalone suite on Python 3.8, 3.12, and 3.13. Android Tool Manager JVM tests are run separately by `.github/workflows/android-unit-tests.yml`. Run device-specific tests separately before declaring on-device integration complete.
