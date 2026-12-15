@@ -102,6 +102,54 @@ class ToolManagerTest {
     assertEquals(ToolErrorCode.PERMISSION_DENIED, result.errorCode)
   }
 
+  @Test fun failsClosedWhenDependencyProbeThrows() {
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    createEntrypoint(root)
+    val manager = ToolManager(registry, root, { throw IllegalStateException("probe failed") },
+      ToolPermissionGate { true }, ToolCommandRunner { _, _ ->
+        fail("runner must not be invoked after dependency probe failure")
+        ToolExecutionResult(true, 0)
+      })
+    val result = manager.runTool("sa4c.test.echo")
+    assertEquals(ToolErrorCode.DEPENDENCY_MISSING, result.errorCode)
+  }
+
+  @Test fun failsClosedWhenVersionProbeThrows() {
+    val versioned = registry.replace("\\"minimum_version\\":null", "\\"minimum_version\\":\\"3.8\\"")
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    createEntrypoint(root)
+    val manager = ToolManager(versioned, root, { true }, ToolPermissionGate { true },
+      ToolCommandRunner { _, _ ->
+        fail("runner must not be invoked after version probe failure")
+        ToolExecutionResult(true, 0)
+      }, commandVersionAvailable = { _, _ -> throw IllegalStateException("version probe failed") })
+    val result = manager.runTool("sa4c.test.echo")
+    assertEquals(ToolErrorCode.DEPENDENCY_MISSING, result.errorCode)
+  }
+
+  @Test fun failsClosedWhenPermissionGateThrows() {
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    createEntrypoint(root)
+    val manager = ToolManager(registry, root, { true },
+      ToolPermissionGate { throw IllegalStateException("permission provider failed") },
+      ToolCommandRunner { _, _ ->
+        fail("runner must not be invoked after permission check failure")
+        ToolExecutionResult(true, 0)
+      })
+    val result = manager.runTool("sa4c.test.echo")
+    assertEquals(ToolErrorCode.PERMISSION_DENIED, result.errorCode)
+  }
+
+  @Test fun convertsRunnerExceptionToExecutionFailure() {
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
+    createEntrypoint(root)
+    val manager = ToolManager(registry, root, { true }, ToolPermissionGate { true },
+      ToolCommandRunner { _, _ -> throw IllegalStateException("host runner failed") })
+    val result = manager.runTool("sa4c.test.echo")
+    assertEquals(ToolErrorCode.EXECUTION_FAILED, result.errorCode)
+    assertFalse(result.success)
+  }
+
   @Test fun rejectsMissingEntrypointAndUnknownTool() {
     val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     assertEquals(ToolErrorCode.ENTRYPOINT_MISSING, manager(root).runTool("sa4c.test.echo").errorCode)
