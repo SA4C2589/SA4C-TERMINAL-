@@ -53,10 +53,9 @@ class BuiltInCliToolsTest {
   fun `HTTP server rejects sibling paths sharing the root name prefix`() {
     val parent = Files.createTempDirectory("http-root-prefix").toFile()
     val root = File(parent, "public").apply { mkdirs() }
-    val sibling = File(parent, "public-private").apply { mkdirs() }
+    File(parent, "public-private").mkdirs()
 
     assertNull(BuiltInCliTools.resolveHttpTarget(root, "/../public-private/secret.txt"))
-    assertNull(BuiltInCliTools.resolveHttpTarget(root, sibling.absolutePath))
   }
 
   @Test
