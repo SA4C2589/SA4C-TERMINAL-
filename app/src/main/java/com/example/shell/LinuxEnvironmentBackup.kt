@@ -78,6 +78,7 @@ class LinuxEnvironmentBackup(
       if (!File(staging, ".sa4c-installed").isFile) {
         throw IOException("The selected archive is not a valid SA4C environment backup.")
       }
+      validateDistroIdentity(distro, staging)
 
       if (root.exists() && !root.renameTo(preserved)) {
         throw IOException("Could not preserve the current Linux environment; import was cancelled.")
@@ -91,6 +92,25 @@ class LinuxEnvironmentBackup(
     } catch (e: Exception) {
       staging.deleteRecursively()
       throw e
+    }
+  }
+
+  private fun validateDistroIdentity(distro: Distro, staging: File) {
+    val release = File(staging, "etc/os-release")
+    if (!release.isFile) throw IOException("Backup is missing its Linux distribution identity.")
+    val values = release.readLines().mapNotNull { line ->
+      val key = line.substringBefore('=', "")
+      if (key == "ID") key to line.substringAfter('=', "").trim().trim('"', '\'') else null
+    }.toMap()
+    val id = values["ID"]?.lowercase()
+    val expected = when (distro) {
+      Distro.ALPINE -> setOf("alpine")
+      Distro.UBUNTU -> setOf("ubuntu")
+      Distro.DEBIAN -> setOf("debian")
+      Distro.KALI -> setOf("kali")
+    }
+    if (id !in expected) {
+      throw IOException("This archive is not a ${distro.title} backup (detected: ${id ?: "unknown"}).")
     }
   }
 
