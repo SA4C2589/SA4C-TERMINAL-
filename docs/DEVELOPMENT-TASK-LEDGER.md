@@ -17,10 +17,11 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T01 | Limit bootstrap manifest repair workflow push trigger to changes in its own workflow file, while retaining manual dispatch, to avoid unnecessary Actions runs on unrelated pushes. | `9cb8441c9faa21e3180ae16d8d2909730568f80a` | Committed; workflow configuration verified |
 | D11-T02 | Add per-Linux-environment storage usage display to Environment Manager, calculating installed rootfs size on the IO dispatcher and showing a calculating state while the scan runs. | `7bb5fe2e59e2929cb3eb297a687b3c4267116273` | Existing implementation reviewed; helper and UI logic inspected |
+| D11-T03 | Integrate first-run ARM64 bootstrap retrieval from the GitHub Release: publish archive metadata (size and SHA-256), configure the Release endpoint, and verify package identity, archive size and checksum before handing the archive to the installer. | `1beea3b786539991be146b0b711ea6541e1bceb4` | Diff and affected source/docs reviewed; signature-authenticity limitation explicitly documented |
 
 ## Progress
 
-- Verified distinct tasks recorded: 2
+- Verified distinct tasks recorded: 3
 - Target: 120
 - Historical task audit: pending
 - APK build: deferred until 120 verified tasks are complete
