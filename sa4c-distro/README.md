@@ -1,23 +1,18 @@
 # SA4C Bootstrap integration
 
+The Android app code on `second-edition` now has a first-run remote bootstrap path. It downloads the signed manifest and archive over HTTPS, checks the app ID, ECDSA signature, size and SHA-256, and only then passes the ZIP to the staged installer.
+
+Configured values:
 - App ID: `com.sa4c.liton`
-- Repository base URL: `https://sa4c2589.github.io/SA4C-TERMINAL-`
-- Target device architecture: ARM64 (`arm64-v8a`)
-- The Android app downloads the manifest over HTTPS, verifies its ECDSA signature, checks the expected app ID and archive size/SHA-256, then passes the verified archive to the staged installer.
-- The public GPG and ECDSA keys are stored in the source archive. The matching private keys are not stored in Git.
+- Target architecture: ARM64 (`arm64-v8a`)
+- Repository URL: `https://sa4c2589.github.io/SA4C-TERMINAL-`
 
-## One-time repository setup
+Public signing keys are committed at:
+- `sa4c-distro/keys/bootstrap-ec-pub.pem`
+- `sa4c-distro/packages/sa-keyring/sa4c.gpg`
 
-Download the separately provided `SA4C-GitHub-Actions-Secrets.txt` handoff file and add its three values under GitHub repository Settings → Secrets and variables → Actions:
+**Not yet complete:** the supplied distro source tree has not yet been fully added to this repository, and the GitHub Actions build/deploy workflow is not installed. Therefore no bootstrap archive or apt repository has been published yet. The app's remote install path will not succeed until those are in place.
 
-1. `GPG_PRIVATE_KEY`
-2. `GPG_KEY_ID`
-3. `BOOTSTRAP_EC_PRIVATE_KEY`
+The matching private signing keys are in the separate private handoff file `SA4C-GitHub-Actions-Secrets.txt` in this conversation's generated files. Add them as repository Actions secrets named `GPG_PRIVATE_KEY`, `GPG_KEY_ID`, and `BOOTSTRAP_EC_PRIVATE_KEY`. Never commit those private keys.
 
-Then open Settings → Pages and select **GitHub Actions** as the build and deployment source.
-
-## Build
-
-Open Actions → **Build SA4C Bootstrap**, select `phase=base` and `publish=pages`, then run it. The workflow validates the secrets before cloning/building packages. The first package build may take several hours. It does not build an APK.
-
-Do not commit or share the private signing keys. If they are compromised, rotate them and update the app's embedded ECDSA public key before publishing again.
+GitHub Pages must also be enabled with **GitHub Actions** as its publishing source. No APK build or bootstrap package build has been run.
