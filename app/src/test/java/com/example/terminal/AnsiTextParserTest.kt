@@ -54,4 +54,28 @@ class AnsiTextParserTest {
     assertEquals(Color.Unspecified, resetSpan.item.background)
     assertTrue(resetSpan.item.fontWeight == null || resetSpan.item.fontWeight == FontWeight.Normal)
   }
+  @Test
+  fun `bare carriage return rewrites only its own line`() {
+    assertEquals(
+      "header\\nlatest progress\\nfooter",
+      AnsiTextParser.normalizeVt100("header\\nold progress\\rlatest progress\\nfooter"),
+    )
+  }
+
+  @Test
+  fun `carriage return line feed preserves normal line breaks`() {
+    assertEquals(
+      "first\\nsecond\\n",
+      AnsiTextParser.normalizeVt100("first\\r\\nsecond\\r\\n"),
+    )
+  }
+
+  @Test
+  fun `progress updates on a single line keep the latest value`() {
+    assertEquals(
+      "100%",
+      AnsiTextParser.normalizeVt100("10%\\r50%\\r100%"),
+    )
+  }
+
 }
