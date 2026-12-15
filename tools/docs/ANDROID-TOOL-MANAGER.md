@@ -41,7 +41,8 @@ and on-device execution tests pass.
 ## Execution contract and limitations
 
 - Only the `posix-shell` interface with command `sh` is currently accepted.
-- Tool entrypoints must resolve inside the configured tools root after canonicalization.
+- Tool entrypoints must resolve inside the configured tools root after canonicalization; a symlink that resolves outside the root is rejected.
+- Exceptions from dependency/version probes and permission providers fail closed. A failed dependency probe blocks execution as `DEPENDENCY_MISSING`; a failed permission provider blocks it as `PERMISSION_DENIED`.
 - Unknown dependency types fail closed. Missing commands and unmet minimum versions fail before execution. The host must supply the version-check callback for tools with a `minimum_version`.
 - Elevated tools are rejected during registry parsing.
 - The permission gate is mandatory and defaults to the host's explicit policy; there is
@@ -57,4 +58,4 @@ and on-device execution tests pass.
 
 `ToolManagerTest` covers parsing, duplicate IDs, traversal, missing dependencies,
 permission denial, missing entrypoints, unknown tools, injected-runner delegation and
-bounded output. Tests cover duplicate entrypoints, empty registries, invalid categories and execution pairs, non-string metadata, minimum dependency versions, negative output limits, and the existing execution/permission cases. The Android unit-test CI job ran `:app:testDebugUnitTest` successfully (GitHub Actions run 49542240046). The Tool Manager and Asset Installer Robolectric tests both ran successfully as part of the Android Gradle unit-test task (GitHub Actions run 49542240046).
+bounded output. Tests also cover duplicate entrypoints, empty registries, invalid categories and execution pairs, non-string metadata, minimum dependency versions, negative output limits, thrown dependency/version/permission callbacks, runner exceptions, and symlinked entrypoints outside the tools root. The Android unit-test CI job ran `:app:testDebugUnitTest` successfully (GitHub Actions run 49542240046). The Tool Manager and Asset Installer Robolectric tests both ran successfully as part of the Android Gradle unit-test task (GitHub Actions run 49542240046).
