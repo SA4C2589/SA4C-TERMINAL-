@@ -10,6 +10,9 @@ REGISTRY = ROOT / "tools" / "registry" / "registry.json"
 ALLOWED_CATEGORIES = {"system", "files", "network", "developer", "packages", "environment", "utilities"}
 INTEGRATION_STATES = {"standalone", "adapter-ready", "integrated", "unavailable", "failed"}
 EXECUTION_INTERFACES = {"posix-shell", "android-process"}
+EXECUTION_COMMANDS = {"sh", "python3", "android-process"}
+COMMAND_NAME = re.compile(r"[A-Za-z0-9_.+-]+")
+SEMVER = re.compile(r"\\d+\\.\\d+\\.\\d+")
 REQUIRED = {"id", "name", "description", "version", "category", "entrypoint", "execution", "requirements", "permissions", "status"}
 
 
@@ -37,12 +40,14 @@ def validate_registry(data, root=ROOT):
         _require(not missing, f"{prefix} missing fields: {sorted(missing)}")
         for field in ("id", "name", "description", "version"):
             _require(isinstance(item[field], str) and item[field].strip(), f"{prefix}.{field} must be a non-empty string")
+        if field == "version":
+            _require(SEMVER.fullmatch(item[field]) is not None, f"{prefix}.version must be semantic version x.y.z")
         tool_id = item["id"]
         _require(re.fullmatch(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+", tool_id) is not None, f"invalid tool id: {tool_id}")
         _require(tool_id not in seen_ids, f"duplicate tool id: {tool_id}")
         seen_ids.add(tool_id)
         category = item["category"]
-        _require(category in ALLOWED_CATEGORIES, f"invalid category: {category}")
+        _require(isinstance(category, str) and category in ALLOWED_CATEGORIES, f"invalid category: {category}")
         entrypoint = item["entrypoint"]
         _require(isinstance(entrypoint, str) and entrypoint.strip(), f"invalid entrypoint: {tool_id}")
         entry = pathlib.PurePosixPath(entrypoint)
@@ -56,19 +61,26 @@ def validate_registry(data, root=ROOT):
         _require(actual.is_file(), f"entrypoint missing: {tool_id}: {entrypoint}")
         execution = item["execution"]
         _require(isinstance(execution, dict), f"execution must be an object: {tool_id}")
-        _require(execution.get("interface") in EXECUTION_INTERFACES, f"unsupported interface: {tool_id}")
-        _require(execution.get("command") in {"sh", "python3", "android-process"}, f"unsupported execution command: {tool_id}")
+        interface = execution.get("interface")
+        command = execution.get("command")
+        _require(isinstance(interface, str) and interface in EXECUTION_INTERFACES, f"unsupported interface: {tool_id}")
+        _require(isinstance(command, str) and command in EXECUTION_COMMANDS, f"unsupported execution command: {tool_id}")
+        _require((interface == "android-process" and command == "android-process") or (interface == "posix-shell" and command in {"sh", "python3"}), f"incompatible execution interface/command: {tool_id}")
         _require(isinstance(item["requirements"], list), f"requirements must be a list: {tool_id}")
         for requirement in item["requirements"]:
             _require(isinstance(requirement, dict) and requirement.get("type") == "command", f"invalid requirement: {tool_id}")
-            _require(isinstance(requirement.get("name"), str) and requirement["name"].strip(), f"requirement command missing: {tool_id}")
+            name = requirement.get("name")
+            _require(isinstance(name, str) and COMMAND_NAME.fullmatch(name) is not None, f"requirement command missing or unsafe: {tool_id}")
+            minimum_version = requirement.get("minimum_version")
+            _require(minimum_version is None or (isinstance(minimum_version, str) and minimum_version.strip()), f"invalid minimum_version: {tool_id}")
         permissions = item["permissions"]
         _require(isinstance(permissions, dict), f"permissions must be an object: {tool_id}")
         _require(permissions.get("elevation") == "never", f"elevated tools are not permitted: {tool_id}")
         _require(all(isinstance(permissions.get(k), str) and permissions[k].strip() for k in ("network", "filesystem")), f"permission declarations incomplete: {tool_id}")
         status = item["status"]
         _require(isinstance(status, dict), f"status must be an object: {tool_id}")
-        _require(status.get("integration") in INTEGRATION_STATES, f"invalid integration state: {tool_id}")
+        integration = status.get("integration")
+        _require(isinstance(integration, str) and integration in INTEGRATION_STATES, f"invalid integration state: {tool_id}")
         _require(isinstance(status.get("distribution"), str) and status["distribution"].strip(), f"distribution status missing: {tool_id}")
         _require(isinstance(status.get("test_status"), str) and status["test_status"].strip(), f"test status missing: {tool_id}")
     return len(tools)
