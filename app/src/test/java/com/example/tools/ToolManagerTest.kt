@@ -31,11 +31,8 @@ class ToolManagerTest {
   }
 
   @Test fun rejectsDuplicateIds() {
-    val duplicate = registry.replace("}]} ", "}]}")
-      .replace("}]}".substring(0, 0), "")
-    val twice = registry.replace("\n  ]}", "\n    ,\n    " +
-      registry.substringAfter("\n    {").substringBefore("\n    }") .let { "{$it}" } +
-      "\n  ]}")
+    val item = registry.substringAfter("\"tools\":[", "").substringBeforeLast("]}")
+    val twice = registry.replace("\"tools\":[", "\"tools\":[$item, ")
     try { ToolRegistryParser.parse(twice); fail("duplicate id should fail") }
     catch (_: RegistryException) { }
   }
