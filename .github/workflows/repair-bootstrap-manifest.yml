@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - second-edition
-    paths:
-      - .github/workflows/repair-bootstrap-manifest.yml
   workflow_dispatch:
 
 permissions:
