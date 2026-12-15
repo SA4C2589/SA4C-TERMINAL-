@@ -6,6 +6,7 @@ location, then removes them automatically. It never changes system settings.
 """
 from __future__ import print_function
 
+import errno
 import json
 import os
 import platform
@@ -20,6 +21,7 @@ def _probe_filesystem_capabilities():
         "stat_follow_symlinks_false": "unknown",
         "o_nofollow_constant": "supported" if hasattr(os, "O_NOFOLLOW") else "unsupported",
         "o_directory_constant": "supported" if hasattr(os, "O_DIRECTORY") else "unsupported",
+        "symlink_open_no_follow": "unknown",
         "directory_fd_identity": "unknown",
     }
 
@@ -28,6 +30,23 @@ def _probe_filesystem_capabilities():
             sample = os.path.join(temp_dir, "sample.txt")
             with open(sample, "w") as handle:
                 handle.write("probe")
+            link = os.path.join(temp_dir, "sample-link")
+            try:
+                os.symlink(sample, link)
+                flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    link_fd = os.open(link, flags)
+                except OSError as exc:
+                    results["symlink_open_no_follow"] = (
+                        "supported" if exc.errno == errno.ELOOP
+                        else "unsupported" if exc.errno in (errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP)
+                        else "blocked"
+                    )
+                else:
+                    os.close(link_fd)
+                    results["symlink_open_no_follow"] = "followed"
+            except (OSError, NotImplementedError):
+                results["symlink_open_no_follow"] = "unsupported"
             directory_fd = os.open(
                 temp_dir,
                 os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
