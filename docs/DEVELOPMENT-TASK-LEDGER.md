@@ -21,14 +21,24 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T04 | Keep detailed bootstrap failure diagnostics in the app-private `bootstrap.log` while showing users a short SA4C-branded error message instead of exposing stack traces in the UI. | `bc1c42e60356579ca540ce74aabea8a98c386c70` | Historical diff reviewed and current implementation confirmed in `ShellViewModel.kt` |
 | D11-T05 | Connect first-run setup to the verified remote bootstrap downloader when no bundled archive exists; expose download/install progress, retain bundled-asset support, and remove the temporary downloaded archive after installation. | `3ccd5f15e5675a3b11ebc0943e67604202b21cc6` | Historical diff reviewed; current first-run setup flow inspected in `ShellViewModel.kt` |
 | D11-T06 | Add a built-in, restricted local HTML preview: resolve files only inside SA4C home/distro storage, enforce a 2 MiB limit, disable JavaScript/file/content/network access in WebView, and expose the preview through terminal and workspace flows. | `441d1125991a96f7830af3d2fdfa128f6f2c49f0` | Historical feature diff and current policy/tests/docs inspected; tests not executed in this review |
-| D11-T10 | Fix terminal renderer initialization ordering: set text size before applying the optional typeface, because text-size setup creates the renderer that typeface setup accesses. | `e0080db4d2b8c05484b602a09f6a8684ee7afe4a` | Historical diff reviewed and current `ShellScreen.kt` ordering confirmed; Android UI runtime not device-tested |
-| D11-T09 | Bundle the ARM64 PRoot runtime, loader and supporting libraries in app assets; install them into the private SA4C prefix and configure distro launchers to use the bundled loader/runtime instead of downloading PRoot during environment setup. | `e21bb4716d9cb37de3b2ab723007a20e93d9a322` | Historical diff and current `LinuxInstaller.kt`/`sa4c-distro` implementation inspected; Android runtime not device-tested |
-| D11-T08 | Add resumable bootstrap/package builds: cache completed package outputs and build-prefix state between Actions runs, restore saved state before rebuilding, and save progress even after a failed run; subsequent workflow fixes move archive handling to the permitted output directory and transfer cached state through the host/container boundary. | `8b43adb26edf641dbd696419b87c73b8fd1b6236`, `844fdd163eafce72d0d58e62fd2cc94e7e3b64da` | Historical workflow diffs reviewed; Actions run/build behavior not newly executed in this review |
 | D11-T07 | Harden bootstrap ZIP symlink metadata handling: cap metadata reads, reject absolute/NUL/blank targets, reject duplicate or colliding link records, validate resolved targets remain inside the install prefix, and add tests for valid relative links and unsafe absolute targets. | `0d9c8efed48d9580526785f4c7ea0353dac87f8c`, `ca74c7198c7123e7c12bee9b2af91d15343e5f68`, `b5ec92c342fbb8b3d87e5929bbcc9075b339e80c`, `4802d53aef8edfa8d01e8bde1c7185e854f2bf08` | Historical diffs reviewed; current `NativeBootstrap.kt` and unit tests inspected; tests not executed in this review |
+| D11-T08 | Add resumable bootstrap/package builds: cache completed package outputs and build-prefix state between Actions runs, restore saved state before rebuilding, and save progress even after a failed run; subsequent workflow fixes move archive handling to the permitted output directory and transfer cached state through the host/container boundary. | `8b43adb26edf641dbd696419b87c73b8fd1b6236`, `844fdd163eafce72d0d58e62fd2cc94e7e3b64da` | Historical workflow diffs reviewed; Actions run/build behavior not newly executed in this review |
+| D11-T09 | Bundle the ARM64 PRoot runtime, loader and supporting libraries in app assets; install them into the private SA4C prefix and configure distro launchers to use the bundled loader/runtime instead of downloading PRoot during environment setup. | `e21bb4716d9cb37de3b2ab723007a20e93d9a322` | Historical diff and current `LinuxInstaller.kt`/`sa4c-distro` implementation inspected; Android runtime not device-tested |
+| D11-T10 | Fix terminal renderer initialization ordering: set text size before applying the optional typeface, because text-size setup creates the renderer that typeface setup accesses. | `e0080db4d2b8c05484b602a09f6a8684ee7afe4a` | Historical diff reviewed and current `ShellScreen.kt` ordering confirmed; Android UI runtime not device-tested |
+| D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Committed; test executed successfully in a Linux host shell. Android-device/SAF validation remains pending |
+
+## Backup/restore scope and limitations
+
+- Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
+- Existing `sa4c-restore` validates gzip integrity and archive path traversal, extracts into staging, and preserves the previous rootfs during replacement.
+- The new host-side regression test passed for backup/restore round-trip, previous-rootfs preservation, and corrupt-archive rejection.
+- This does not yet provide Android Storage Access Framework (SAF) document-picker integration.
+- Do not call backup/restore fully device-verified until Android/PRoot testing and SAF import/export are completed.
 
 ## Progress
 
-- Verified distinct tasks recorded: 10
+- Verified distinct tasks recorded: 11
 - Target: 120
+- Remaining after this ledger: 109
 - Historical task audit: pending
 - APK build: deferred until 120 verified tasks are complete
