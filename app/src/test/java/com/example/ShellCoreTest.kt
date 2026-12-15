@@ -79,6 +79,45 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects archives that exceed entry and expanded data limits`() {
+    val data =
+      tarGz {
+        file("one.txt", "1234")
+        file("two.txt", "5678")
+      }
+
+    val entryCountFailure = runCatching {
+      TarGz.extract(data.inputStream(), Files.createTempDirectory("tar-count").toFile(), fs, maxEntries = 1)
+    }
+    val entrySizeFailure = runCatching {
+      TarGz.extract(data.inputStream(), Files.createTempDirectory("tar-entry").toFile(), fs, maxEntryBytes = 3)
+    }
+    val expandedSizeFailure = runCatching {
+      TarGz.extract(data.inputStream(), Files.createTempDirectory("tar-total").toFile(), fs, maxExpandedBytes = 7)
+    }
+
+    assertTrue("entry-count limit must reject the second file", entryCountFailure.isFailure)
+    assertTrue("per-entry size limit must reject a 4-byte file", entrySizeFailure.isFailure)
+    assertTrue("expanded-size limit must reject 8 bytes when capped at 7", expandedSizeFailure.isFailure)
+  }
+
+  @Test
+  fun `rejects truncated file bodies instead of accepting partial content`() {
+    val rawTar = ByteArrayOutputStream().apply {
+      write(header("partial.txt", '0', 8))
+      write("tiny".toByteArray())
+    }.toByteArray()
+    val compressed = ByteArrayOutputStream().also { output ->
+      GZIPOutputStream(output).use { it.write(rawTar) }
+    }.toByteArray()
+
+    val result = runCatching {
+      TarGz.extract(compressed.inputStream(), Files.createTempDirectory("tar-truncated").toFile(), fs)
+    }
+    assertTrue("truncated tar body must be rejected", result.isFailure)
+  }
+
+  @Test
   fun `parses alpine release index`() {
     val yaml =
       "-\n  flavor: alpine-minirootfs\n  iso: alpine-minirootfs-3.22.1-aarch64.tar.gz\n  sha256: ABCD\n"
