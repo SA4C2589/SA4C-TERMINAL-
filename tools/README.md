@@ -31,6 +31,7 @@ This directory is the independent home for reusable tools and the versioned inte
 
 - [Go Language Runner](developer/GO-RUNNER.md): standalone wrapper for a preinstalled Go toolchain. Registered as standalone; not yet invoked through the Android app Tool Manager.
 - [Environment Report](environment/ENV-REPORT.md): read-only platform and dependency report. Registered as standalone; no app integration yet.
+- [Runtime Compatibility Probe](tests/RUNTIME-COMPATIBILITY.md): read-only Python, shell, Android/PRoot marker, and filesystem capability snapshot; diagnostic helper, not a device certification.
 - [JSON Checker and Formatter](utilities/JSON-TOOL.md): validates or formats JSON without modifying the source file. Registered as standalone; no app integration yet.
 - [Read-only File Inspector](files/FILE-INSPECT.md): reports metadata and previews a bounded amount of text from one regular file; rejects symlinks and non-regular files.
 - [Read-only Directory Listing](files/DIR-LIST.md): lists bounded names and entry types from one directory without recursion or following symlinks.
@@ -50,6 +51,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Test coverage and limitations: tools/tests/README.md
 - Registry validation: python3 tools/tests/test-tool-registry.py
 - Environment report tests: sh tools/tests/test-env-report.sh
+- Runtime compatibility tests: python3 tools/tests/test-runtime-compat-report.py
 - Go runner tests: sh tools/tests/test-go-runner.sh
 - JSON utility tests: sh tools/tests/test-json-tool.sh
 - File inspector tests: sh tools/tests/test-file-inspect.sh
