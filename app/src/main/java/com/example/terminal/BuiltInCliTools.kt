@@ -43,7 +43,8 @@ object BuiltInCliTools {
     if (requestedPath.isBlank()) return null
     return runCatching {
       val root = workDir.canonicalFile
-      val target = File(root, requestedPath).canonicalFile
+      val requested = File(requestedPath)
+      val target = (if (requested.isAbsolute) requested else File(root, requestedPath)).canonicalFile
       val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
       if (target == root || !target.path.startsWith(rootPrefix)) null else target
     }.getOrNull()
