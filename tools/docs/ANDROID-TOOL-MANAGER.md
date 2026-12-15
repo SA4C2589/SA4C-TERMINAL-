@@ -1,0 +1,51 @@
+# Android Tool Manager
+
+The Android-side manager is an initial, isolated implementation in
+`app/src/main/java/com/example/tools/`.
+
+## Components
+
+- `ToolRegistryParser`: parses schema version 1 and rejects missing required metadata,
+  duplicate/invalid IDs, unsafe relative entrypoint paths, and elevated tools.
+- `ToolManager`: lists and inspects tools, checks canonical path containment, command
+  dependencies and the permission gate, then delegates execution.
+- `ShellToolAdapter`: a narrow callback adapter. The host must supply the existing
+  terminal shell/session implementation; this package deliberately creates no shell,
+  parser, dispatcher, or process of its own.
+
+## Host setup
+
+The host should load the repository registry JSON and create the manager with:
+
+1. the registry JSON string;
+2. the canonical `tools/` directory (entrypoints are relative to this directory);
+3. a command-availability check backed by the active environment;
+4. a permission gate that applies the user's approved permissions; and
+5. a `ShellToolAdapter` backed by the app's existing shell/session runner.
+
+Do not wire this callback to a new `ProcessBuilder` or run a command string from user
+input. The manager only emits a quoted command for the validated registry entrypoint.
+The adapter is an integration seam; the terminal command dispatcher is not yet wired
+to it. In particular, do not mark any registry entry as `integrated` until dispatch
+and on-device execution tests pass.
+
+## Execution contract and limitations
+
+- Only the `posix-shell` interface with command `sh` is currently accepted.
+- Tool entrypoints must resolve inside the configured tools root after canonicalization.
+- Unknown dependency types fail closed. Missing command dependencies fail before execution.
+- Elevated tools are rejected during registry parsing.
+- The permission gate is mandatory and defaults to the host's explicit policy; there is
+  no implicit grant in this package.
+- Output is bounded (64 KiB combined by default).
+- The injected host runner is responsible for enforcing execution timeout and returning
+  `EXECUTION_TIMEOUT` when it expires. This layer does not spawn or forcibly terminate
+  the existing app shell.
+- Registry metadata is descriptive, not a sandbox. A tool script runs with the privileges
+  of the existing shell session. Review scripts and permissions before enabling execution.
+
+## Tests
+
+`ToolManagerTest` covers parsing, duplicate IDs, traversal, missing dependencies,
+permission denial, missing entrypoints, unknown tools, injected-runner delegation and
+bounded output. Tests have been added but have not been executed in this environment.
