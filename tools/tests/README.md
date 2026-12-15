@@ -18,6 +18,7 @@ The runner executes the checks in this order and stops at the first failure:
 6. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
 7. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
 8. Read-only File Name Search tests (case-insensitive matching, bounded results, symlink classification, non-recursive behavior)
+9. Read-only File Extension Analyzer tests (extension grouping, case normalization, dotfiles, symlink exclusion, non-recursion)
 
 ## Requirements
 
