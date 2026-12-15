@@ -57,5 +57,4 @@ and on-device execution tests pass.
 
 `ToolManagerTest` covers parsing, duplicate IDs, traversal, missing dependencies,
 permission denial, missing entrypoints, unknown tools, injected-runner delegation and
-bounded output. Tests cover duplicate entrypoints, empty registries, invalid categories and execution pairs, non-string metadata, minimum dependency versions, negative output limits, and the existing execution/permission cases. The Android unit-test CI job ran `:app:testDebugUnitTest` successfully (GitHub Actions run 49542240046). The asset installer test
-also depends on the Android Gradle asset merge and has not been executed.
+bounded output. Tests cover duplicate entrypoints, empty registries, invalid categories and execution pairs, non-string metadata, minimum dependency versions, negative output limits, and the existing execution/permission cases. The Android unit-test CI job ran `:app:testDebugUnitTest` successfully (GitHub Actions run 49542240046). The Tool Manager and Asset Installer Robolectric tests both ran successfully as part of the Android Gradle unit-test task (GitHub Actions run 49542240046).
