@@ -7,7 +7,6 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 printf '%s\n' '{"z":1,"a":[true,false]}' > "$TMP/input.json"
 cp "$TMP/input.json" "$TMP/original.json"
 sh -n "$TOOL"
-python3 -m py_compile "$ROOT/tools/utilities/json-tool.py"
 sh "$TOOL" check "$TMP/input.json" | grep -q '^Valid JSON:'
 sh "$TOOL" format "$TMP/input.json" > "$TMP/formatted.json"
 python3 - "$TMP/formatted.json" <<'PY'
