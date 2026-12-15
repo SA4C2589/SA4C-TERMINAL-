@@ -29,7 +29,7 @@ object ToolRegistryParser {
     val schemaValue = root.opt("schema_version")
     val schema = when (schemaValue) {
       is Int -> schemaValue
-      is Long -> schemaValue.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+      is Long -> if (schemaValue == 1L) 1 else null
       else -> null
     }
     if (schema != 1) throw RegistryException("Unsupported registry schema_version")
