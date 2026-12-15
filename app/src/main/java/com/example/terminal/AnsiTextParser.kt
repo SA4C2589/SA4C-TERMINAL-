@@ -68,18 +68,30 @@ object AnsiTextParser {
           1 -> style.copy(fontWeight = FontWeight.Bold)
           3 -> style.copy(fontStyle = FontStyle.Italic)
           4 -> style.copy(textDecoration = TextDecoration.Underline)
-          30 -> style.copy(color = Color(0xFF475569))
-          31, 91 -> style.copy(color = KaliCrimson)
-          32, 92 -> style.copy(color = PhosphorEmerald)
-          33, 93 -> style.copy(color = AmberRoot)
-          34, 94 -> style.copy(color = WindowsAzure)
-          35, 95 -> style.copy(color = VioletCrate)
-          36, 96 -> style.copy(color = CyberCyan)
-          37, 97 -> style.copy(color = Color(0xFFF8FAFC))
+          22 -> style.copy(fontWeight = FontWeight.Normal)
+          23 -> style.copy(fontStyle = FontStyle.Normal)
+          24 -> style.copy(textDecoration = TextDecoration.None)
+          30, 90 -> style.copy(color = ansiPaletteColor(code))
+          in 31..37, in 91..97 -> style.copy(color = ansiPaletteColor(code))
           39 -> style.copy(color = defaultColor)
+          in 40..47, in 100..107 -> style.copy(background = ansiPaletteColor(code - 10))
+          49 -> style.copy(background = Color.Unspecified)
           else -> style
         }
     }
     return style
   }
+
+  private fun ansiPaletteColor(code: Int): Color =
+    when (code) {
+      30, 90 -> Color(0xFF475569)
+      31, 91 -> KaliCrimson
+      32, 92 -> PhosphorEmerald
+      33, 93 -> AmberRoot
+      34, 94 -> WindowsAzure
+      35, 95 -> VioletCrate
+      36, 96 -> CyberCyan
+      37, 97 -> Color(0xFFF8FAFC)
+      else -> Color.Unspecified
+    }
 }
