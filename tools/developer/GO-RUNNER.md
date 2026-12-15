@@ -7,6 +7,7 @@
 - A compatible Go toolchain for the active Android/Linux userspace.
 - The `go` executable available on `PATH`.
 - Read access to the selected source file or package directory.
+- Required Go modules and toolchain already available locally.
 
 The runner does not install Go or download/select a toolchain. Installation is environment-specific and remains the user's choice.
 
@@ -25,10 +26,11 @@ sh tools/developer/go-runner.sh run hello.go --flag value
 - A directory is passed as a Go package target. Module-based projects must be run in a valid module context.
 - Arguments after the target are forwarded unchanged.
 - Build errors and program exit status come from the Go toolchain.
+- Module proxy, checksum database, and automatic toolchain downloads are disabled for `go run`; dependencies must already be cached or vendored.
 
 ## Security
 - No `eval`, shell command concatenation, implicit `sudo`, remote source fetching, package installation, or PATH modification.
-- The selected Go program runs with the current user's permissions. Only run source code you trust.
+- The selected Go program runs with the current user's permissions. The wrapper does not sandbox the program; it may itself access the network or files permitted to that user.
 - The wrapper validates target type and checks that Go is available.
 
 ## Android/Linux compatibility
@@ -39,7 +41,7 @@ Run from the repository root:
 ```sh
 sh tools/tests/test-go-runner.sh
 ```
-The test uses a mock `go` executable to check argument forwarding and error handling; it does not compile a real Go program. A real end-to-end run requires Go installed in the target environment.
+The test uses a mock `go` executable to check argument forwarding, offline dependency settings, and error handling; it does not compile a real Go program. A real end-to-end run requires Go installed in the target environment.
 
 ## Status
 Standalone wrapper implemented. No Android app integration or APK build is included. Do not describe the runner as end-to-end verified until both the automated wrapper tests and a real Go program run have succeeded in the target environment.
