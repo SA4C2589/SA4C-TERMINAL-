@@ -233,6 +233,35 @@
         "integration": "standalone",
         "test_status": "tests-added-not-yet-executed"
       }
+    },
+    {
+      "id": "sa4c.files.permission-audit",
+      "name": "Read-only Permission Auditor",
+      "description": "Reports permission modes and group/world-writable flags for entries in one directory without following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/permission-audit.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-executed"
+      }
     }
   ]
 }
