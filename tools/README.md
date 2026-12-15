@@ -40,6 +40,8 @@ This directory is the independent home for reusable tools and the versioned inte
 - The Android boundary and execution policy are defined in core/TOOL-INTEGRATION-INTERFACE.md.
 - Architecture audit and integration sequence are in docs/ARCHITECTURE.md.
 - Initial Android Tool Manager implementation and its current host-integration boundary are documented in docs/ANDROID-TOOL-MANAGER.md.
+- Unified test suite: sh tools/tests/run-all-tests.sh
+- Test coverage and limitations: tools/tests/README.md
 - Registry validation: python3 tools/tests/test-tool-registry.py
 - Environment report tests: sh tools/tests/test-env-report.sh
 - Go runner tests: sh tools/tests/test-go-runner.sh
