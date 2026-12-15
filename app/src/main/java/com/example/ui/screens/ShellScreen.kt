@@ -283,13 +283,14 @@ private val commands =
     "kali --root",
     "alpine",
     "ubuntu",
+    "sa4c-html index.html",
     "exit",
     "clear",
   )
 
-// With the native bootstrap, use `sa4c-pkg` for managed Linux distributions.
+// Native runtime commands use the SA4C package interface.
 private val nativeCommands =
-  listOf("sa4c-help", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
+  listOf("sa4c-help", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "sa4c-html index.html", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable

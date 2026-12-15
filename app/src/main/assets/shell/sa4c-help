@@ -13,6 +13,7 @@ SA4C-TERMINAL quick help
   sa4c-toast, sa4c-vibrate             phone feedback helpers
   sa4c-notification, sa4c-battery-status
   sa4c-open <file|url>, sa4c-open-url <url>
+  sa4c-html <file.html>               preview a local HTML file in SA4C
   sa4c-wake-lock | sa4c-wake-unlock   manage background wake lock
   sa4c-torch on|off, sa4c-share <text>
   sa4c-info                            show device/app information

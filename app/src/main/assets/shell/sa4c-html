@@ -10,8 +10,9 @@ case "$target" in
   /sa4c-home/*|/home/sa4c/*|/*) ;;
   *) target="$PWD/$target" ;;
 esac
-case "$target" in
-  *.html|*.HTML|*.htm|*.HTM) ;;
+lower_target="$(printf '%s' "$target" | tr '[:upper:]' '[:lower:]')"
+case "$lower_target" in
+  *.html|*.htm) ;;
   *) echo "sa4c-html: expected an .html or .htm file" >&2; exit 2 ;;
 esac
 api_dir="${SA4C_PREFIX:?SA4C_PREFIX is not set}/var/api"
