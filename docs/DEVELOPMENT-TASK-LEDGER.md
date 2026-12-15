@@ -59,7 +59,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 ## Progress
 
 - Completed task rows credited toward the milestone: 11
-- In-progress task rows not yet credited: 1
 - Target: 120
 - Remaining completed tasks: 109
 - Historical task audit: pending
