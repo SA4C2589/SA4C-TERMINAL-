@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List one directory without recursion or following symbolic links."""
+"""List one directory with bounded scanning and without following symlinks."""
 import os
 import pathlib
 import stat
@@ -7,6 +7,7 @@ import sys
 
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
+MAX_SCANNED = 5000
 
 
 def open_directory(raw_path):
@@ -73,15 +74,26 @@ def main(argv):
     fd = None
     try:
         fd = open_directory(raw_path)
+        entries = []
+        scanned = 0
+        scan_truncated = False
         with os.scandir(fd) as iterator:
-            entries = sorted(iterator, key=lambda item: (item.name.casefold(), item.name))
+            for entry in iterator:
+                scanned += 1
+                if scanned > MAX_SCANNED:
+                    scan_truncated = True
+                    break
+                entries.append(entry)
+        entries.sort(key=lambda item: (item.name.casefold(), item.name))
         print(f"Directory: {raw_path}")
         shown = entries[:limit]
         for entry in shown:
             print(f"{entry_kind(entry):10} {entry.name}")
         print(f"Entries shown: {len(shown)}")
         if len(entries) > limit:
-            print(f"[listing truncated; {len(entries) - limit} additional entries omitted]")
+            print(f"[listing truncated; {len(entries) - limit} scanned entries omitted]")
+        if scan_truncated:
+            print(f"[scan stopped at {MAX_SCANNED} entries; additional entries were not examined]")
         return 0
     except (OSError, ValueError) as exc:
         print(f"Directory listing error: {exc}", file=sys.stderr)
