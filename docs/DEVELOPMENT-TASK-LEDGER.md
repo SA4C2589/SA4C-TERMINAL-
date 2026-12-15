@@ -47,6 +47,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T23 | Add user-managed terminal shortcuts from `~/.shortcuts`, list available script files, and launch executable scripts directly or non-executable scripts through `sh` in a new terminal tab. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current `ShellViewModel.kt` shortcut discovery/launch and picker integration inspected; execution not device-tested. |
 | D11-T24 | Add an opt-in Tasker/MacroDroid script bridge: `sa4c-tasker enable` creates a private random token, exported broadcast receiver checks the token and script-name allowlist, and disable revokes the token; add receiver validation tests. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current receiver, script, manifest, and unit test inspected; test source not executed in this audit. |
 | D11-T25 | Add an optional QEMU-based Debian VM launcher with architecture selection, package setup, resumable disk download, SHA-512 verification before activation, configurable RAM/CPU/disk size, and loopback-only forwarded ports. | `3d9239ffdb67f46b1f4cd1b66d845144871df2ec` | Current launcher and guest script inspected; QEMU execution/performance and VM boot not tested on Android. |
+| D11-T26 | Persist the user-selected terminal font size in app preferences, restore it on the next app launch, and clamp stored values to the supported 8–30 sp range so invalid/stale preferences cannot produce an unusable text size. | `cf2fad56a4ea7fb1242d7a773a5c538271ee0bdb` | Source change committed and read back from `second-edition`; persistence logic inspected. Android restart/UI behavior and Gradle tests not run. |
 
 ## In progress (not counted toward the milestone yet)
 
@@ -66,9 +67,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 24
+- Completed task rows credited toward the milestone: 25
 - Target: 120
-- Remaining completed tasks: 96
+- Remaining completed tasks: 95
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - APK build: deferred until 120 verified tasks are complete
