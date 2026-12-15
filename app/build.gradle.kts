@@ -68,6 +68,9 @@ android {
     abortOnError = false
     checkReleaseBuilds = false
   }
+  // Package the repository tools tree as Android assets (registry/ and tool entrypoints).
+  sourceSets.getByName("main").assets.srcDir("../tools")
+
   buildFeatures {
     compose = true
     buildConfig = true
