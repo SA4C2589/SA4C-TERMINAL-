@@ -11,6 +11,14 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Do not infer task totals from commit totals.
 - Historical task audit is pending; no previous tasks are counted in this initial ledger until their changes are reviewed.
 
+## Workflow and build usage policy
+
+- Run GitHub Actions workflows or builds only when the task genuinely requires CI, Android/Compose compilation, packaging, or a remote integration that cannot be reliably validated locally.
+- Prefer local static checks and focused host-side tests when they provide sufficient evidence.
+- Do not trigger workflows merely to create commits, push unrelated changes, or produce routine status signals.
+- Avoid APK builds until 120 distinct tasks are verified complete, unless the user explicitly changes this requirement.
+- Record why a workflow/build was necessary and inspect its result before claiming success.
+
 ## Task register (previously recorded tasks)
 
 | Task ID | Description | Commit SHA(s) | Status |
@@ -33,6 +41,12 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T12 | Add Android Storage Access Framework export/import for a selected Linux rootfs. Export uses the existing app-managed backup script; import extracts into a staging directory with bounded entry/expanded-size limits, checks the SA4C marker and distribution identity, preserves the previous rootfs, and asks for confirmation before replacing the current environment. | `7c2b2420834070eced9666a16dd5bae5881d7fdf`, `d97f1e6572daf7cf86e03831bccffd09dcb913eb`, `fb0eaaa8e138715d0bdddd19a2488be989d462e1`, `61b218682bcc1ed682e5a5d57289f774c9d7170e`, `a0d2bf7e1a276d0e72e512ad957f85f7c25bc5ad`, `c3b537d171e9b8a362daaf2c43d11c228d0dc21e` | Implementation committed; the backup helper passes a local Kotlin syntax/type check against lightweight API stubs. A real Android/Compose Gradle compile, automated import/export tests, and device validation are still pending. Not counted as complete yet. |
 
+## In progress (not counted toward the milestone yet)
+
+| Task ID | Description | Commit SHA(s) | Status |
+|---|---|---|---|
+| D11-T13 | Expand `TarGz` regression coverage for maximum entry count, per-entry byte limits, total expanded-byte limits, and truncated file bodies. | `62559d8d39ff6687d72d0bda140ab9ff8aa20681` | Tests authored and committed; execution and Android/Gradle test compilation are pending. Not counted as complete. |
+
 ## Backup/restore scope and limitations
 
 - Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
@@ -49,4 +63,5 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 109
 - Historical task audit: pending
+- In-progress task rows not yet credited: 2
 - APK build: deferred until 120 verified tasks are complete
