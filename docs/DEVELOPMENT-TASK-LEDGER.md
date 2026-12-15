@@ -11,7 +11,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Do not infer task totals from commit totals.
 - Historical task audit is pending; no previous tasks are counted in this initial ledger until their changes are reviewed.
 
-## Verified tasks
+## Task register (previously recorded tasks)
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
@@ -27,18 +27,26 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T10 | Fix terminal renderer initialization ordering: set text size before applying the optional typeface, because text-size setup creates the renderer that typeface setup accesses. | `e0080db4d2b8c05484b602a09f6a8684ee7afe4a` | Historical diff reviewed and current `ShellScreen.kt` ordering confirmed; Android UI runtime not device-tested |
 | D11-T11 | Add a repeatable host-side regression test for Linux environment backup/restore: verify gzip archive creation, round-trip restoration, preservation of the pre-restore rootfs, and rejection of a corrupt archive without damaging the active environment. | `b9040e749ee2b8cd16ba8c2506b9bdf4498977a5` | Test executed in a Linux host container on 2026-12-15; PASS for all four assertions. Android-device/SAF validation remains pending |
 
+## In progress (not counted toward the milestone yet)
+
+| Task ID | Description | Commit SHA(s) | Status |
+|---|---|---|---|
+| D11-T12 | Add Android Storage Access Framework export/import for a selected Linux rootfs. Export uses the existing app-managed backup script; import extracts into a staging directory with bounded entry/expanded-size limits, checks the SA4C marker and distribution identity, preserves the previous rootfs, and asks for confirmation before replacing the current environment. | `7c2b2420834070eced9666a16dd5bae5881d7fdf`, `d97f1e6572daf7cf86e03831bccffd09dcb913eb`, `fb0eaaa8e138715d0bdddd19a2488be989d462e1`, `61b218682bcc1ed682e5a5d57289f774c9d7170e`, `a0d2bf7e1a276d0e72e512ad957f85f7c25bc5ad`, `c3b537d171e9b8a362daaf2c43d11c228d0dc21e` | Implementation committed; Android compile, automated import/export tests, and device validation are pending. Not counted as complete yet. |
+
 ## Backup/restore scope and limitations
 
 - Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
 - Existing `sa4c-restore` validates gzip integrity and archive path traversal, extracts into staging, and preserves the previous rootfs during replacement.
 - Host regression test executed on 2026-12-15: gzip archive creation and integrity, marker presence, restore round-trip, preservation of the pre-restore rootfs, and corrupt-archive rejection without changing the active rootfs all passed.
-- This does not yet provide Android Storage Access Framework (SAF) document-picker integration.
-- Do not call backup/restore fully device-verified until Android/PRoot testing and SAF import/export are completed.
+- SAF document-picker controls and Kotlin import/export handling are now committed, but they have not yet been compile-verified or tested on an Android device.
+- Import rejects archives without the selected distro's expected `ID` in `etc/os-release`, and staging extraction is bounded to 500,000 entries, 16 GiB per entry, and 64 GiB expanded data.
+- Do not call backup/restore fully device-verified until Android/PRoot testing is completed.
 
 ## Progress
 
-- Distinct tasks recorded: 11
+- Completed task rows credited toward the milestone: 11
+- In-progress task rows not yet credited: 1
 - Target: 120
-- Remaining after this ledger: 109
+- Remaining completed tasks: 109
 - Historical task audit: pending
 - APK build: deferred until 120 verified tasks are complete
