@@ -117,6 +117,35 @@
         "integration": "standalone",
         "test_status": "local-harness-tests-passed"
       }
+    },
+    {
+      "id": "sa4c.files.directory-list",
+      "name": "Read-only Directory Listing",
+      "description": "Lists bounded entry names and types from one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/dir-list.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "tests-added-not-yet-executed"
+      }
     }
   ]
 }
