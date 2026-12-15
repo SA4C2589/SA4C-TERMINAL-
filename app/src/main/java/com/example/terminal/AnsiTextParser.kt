@@ -21,12 +21,13 @@ object AnsiTextParser {
 
   fun normalizeVt100(raw: String): String {
     val cleaned = nonSgrControlRegex.replace(raw, "")
-    return if (cleaned.contains('\r')) {
-      val segments = cleaned.split('\r').filter { it.isNotEmpty() }
-      segments.lastOrNull() ?: ""
-    } else {
-      cleaned
-    }
+    if (!cleaned.contains('\r')) return cleaned
+
+    // CRLF is a line break; a bare CR rewrites only the current line.
+    return cleaned
+      .replace("\r\n", "\n")
+      .split('\n')
+      .joinToString("\n") { line -> line.substringAfterLast('\r') }
   }
 
   fun parse(rawInput: String, defaultColor: Color): AnnotatedString {
