@@ -65,7 +65,6 @@ class ShellCoreTest {
       tarGz {
         file("top/etc/os-release", "NAME=Test")
         write(header("top/bin/sh", '2', 0, "/bin/busybox"))
-        file("top/../evil.txt", "bad")
         write(header("top/link", '2', 0, "/tmp"))
         file("top/link/pwn.txt", "pwn")
       }
@@ -73,9 +72,26 @@ class ShellCoreTest {
     val r = TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
     assertEquals("NAME=Test", File(out, "etc/os-release").readText())
     assertEquals("/bin/busybox", Files.readSymbolicLink(File(out, "bin/sh").toPath()).toString())
-    assertFalse(File(out.parentFile, "evil.txt").exists())
     assertFalse(File("/tmp/pwn.txt").exists())
     assertTrue(r.skipped >= 1)
+  }
+
+
+  @Test
+  fun `rejects traversal entries without writing outside destination`() {
+    val data = tarGz {
+      file("top/../evil.txt", "bad")
+    }
+    val out = Files.createTempDirectory("tar-traversal").toFile()
+    val outside = File(out.parentFile, "evil.txt")
+    outside.delete()
+
+    val result = runCatching {
+      TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
+    }
+
+    assertTrue("traversal entry must reject the archive", result.isFailure)
+    assertFalse("traversal entry must not create an outside file", outside.exists())
   }
 
   @Test
