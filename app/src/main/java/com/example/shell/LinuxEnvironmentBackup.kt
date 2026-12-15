@@ -75,7 +75,10 @@ class LinuxEnvironmentBackup(
           maxExpandedBytes = 64L * 1024L * 1024L * 1024L,
         )
       }
-      if (!File(staging, ".sa4c-installed").isFile) {
+      val marker = File(staging, ".sa4c-installed")
+      if (AndroidFs.readlink(marker) != null || !marker.isFile ||
+        !marker.canonicalFile.toPath().startsWith(staging.canonicalFile.toPath())
+      ) {
         throw IOException("The selected archive is not a valid SA4C environment backup.")
       }
       validateDistroIdentity(distro, staging)
@@ -97,7 +100,11 @@ class LinuxEnvironmentBackup(
 
   private fun validateDistroIdentity(distro: Distro, staging: File) {
     val release = File(staging, "etc/os-release")
-    if (!release.isFile) throw IOException("Backup is missing its Linux distribution identity.")
+    if (AndroidFs.readlink(release) != null || !release.isFile ||
+      !release.canonicalFile.toPath().startsWith(staging.canonicalFile.toPath())
+    ) {
+      throw IOException("Backup is missing a safe Linux distribution identity file.")
+    }
     val values = release.readLines().mapNotNull { line ->
       val key = line.substringBefore('=', "")
       if (key == "ID") key to line.substringAfter('=', "").trim().trim('"', '\'') else null
