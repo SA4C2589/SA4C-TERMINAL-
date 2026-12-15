@@ -1,18 +1,22 @@
 # SA4C Bootstrap integration
 
-The Android app code on `second-edition` now has a first-run remote bootstrap path. It downloads the signed manifest and archive over HTTPS, checks the app ID, ECDSA signature, size and SHA-256, and only then passes the ZIP to the staged installer.
+The Android app downloads its first-run ARM64 bootstrap from the public GitHub Release named `apt-aarch64`.
 
 Configured values:
 - App ID: `com.sa4c.liton`
 - Target architecture: ARM64 (`arm64-v8a`)
-- Repository URL: `https://sa4c2589.github.io/SA4C-TERMINAL-`
+- Release base URL: `https://github.com/SA4C2589/SA4C-TERMINAL-/releases/download/apt-aarch64`
 
-Public signing keys are committed at:
-- `sa4c-distro/keys/bootstrap-ec-pub.pem`
-- `sa4c-distro/packages/sa-keyring/sa4c.gpg`
+## Automatic publishing
 
-**Not yet complete:** the supplied distro source tree has not yet been fully added to this repository, and the GitHub Actions build/deploy workflow is not installed. Therefore no bootstrap archive or apt repository has been published yet. The app's remote install path will not succeed until those are in place.
+Run **Build SA4C native runtime packages** manually from GitHub Actions with the `packages` input left empty. The workflow builds the base bootstrap, validates the app identity, uploads `bootstrap-aarch64.zip`, and publishes `bootstrap-manifest.json` containing the archive size and SHA-256 hash.
 
-The matching private signing keys are in the separate private handoff file `SA4C-GitHub-Actions-Secrets.txt` in this conversation's generated files. Add them as repository Actions secrets named `GPG_PRIVATE_KEY`, `GPG_KEY_ID`, and `BOOTSTRAP_EC_PRIVATE_KEY`. Never commit those private keys.
+No repository Actions secrets and no GitHub Pages configuration are required. The workflow uses GitHub's automatically provided `GITHUB_TOKEN` to update the Release.
 
-GitHub Pages must also be enabled with **GitHub Actions** as its publishing source. No APK build or bootstrap package build has been run.
+The app follows GitHub's HTTPS release redirects, checks the manifest's app package, archive size and SHA-256, and only then passes the ZIP to the staged installer.
+
+## Security note
+
+This simplified design provides transport security through HTTPS and detects accidental corruption or mismatched release assets. Since the manifest and archive are both served from the same public Release, SHA-256 alone does not prove who published them. A future update should add signed manifests or another independently trusted signature mechanism.
+
+The public signing-key files retained in this repository are not used by this simplified bootstrap download path.
