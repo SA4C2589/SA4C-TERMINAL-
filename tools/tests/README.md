@@ -17,6 +17,7 @@ The runner executes the checks in this order and stops at the first failure:
 5. JSON Utility tests
 6. Read-only File Inspector tests (metadata, bounded preview, binary/symlink/directory rejection)
 7. Read-only Directory Listing tests (sorting, entry types, bounded output, symlink target rejection)
+8. Read-only File Name Search tests (case-insensitive matching, bounded results, symlink classification, non-recursive behavior)
 
 ## Requirements
 
