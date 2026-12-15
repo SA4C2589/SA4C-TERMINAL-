@@ -88,7 +88,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 ## Verified status
 
-- Standalone Tools System suite: previously passed all 12 test groups on Python 3.8, 3.12, and 3.13. The latest fixes add bounded directory scanning, bounded JSON reads, and privacy/offline regression checks; their final CI run is pending.
+- Standalone Tools System suite: passed all 12 test groups on Python 3.8, 3.12, and 3.13 after the latest fixes (GitHub Actions run 49543221809).
 - Registry: 16 positive/negative contract tests pass in the previously completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android unit-test CI is pending.
 - Go runner: wrapper tests use a mock go executable; they do not compile a real Go program. Module proxy, checksum database, and toolchain auto-downloads are disabled during go run. The launched program is not sandboxed and may use the current user's permissions.
 - Environment Report: smoke tests now also verify that the current directory path is not disclosed.
