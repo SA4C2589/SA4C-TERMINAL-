@@ -2,10 +2,16 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 TOOL="$ROOT/tools/environment/env-report.sh"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 sh -n "$TOOL"
-OUTPUT=$(sh "$TOOL")
+OUTPUT=$(cd "$TMP" && sh "$TOOL")
 printf '%s\n' "$OUTPUT" | grep -q '^SA4C Environment Report$'
 printf '%s\n' "$OUTPUT" | grep -q '^Shell: '
 printf '%s\n' "$OUTPUT" | grep -q '^Dependency go '
+printf '%s\n' "$OUTPUT" | grep -q '^Current directory: not disclosed$'
 printf '%s\n' "$OUTPUT" | grep -q 'intentionally omits environment variables'
-printf '%s\n' 'PASS: environment report smoke tests'
+case "$OUTPUT" in
+  *"$TMP"*) echo "FAIL: environment report exposed a private path" >&2; exit 1 ;;
+esac
+printf '%s\n' 'PASS: environment report smoke and privacy tests'
