@@ -36,6 +36,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only Directory Listing](files/DIR-LIST.md): lists bounded names and entry types from one directory without recursion or following symlinks.
 - [Read-only File Name Search](files/FILE-SEARCH.md): finds case-insensitive filename substring matches in one directory, with bounded scanning and no recursion.
 - [Read-only File Extension Analyzer](files/FILE-EXT-REPORT.md): summarizes regular-file counts by extension in one directory without reading contents or recursing.
+- [Read-only File Size Analyzer](files/FILE-SIZE-REPORT.md): reports total size and largest regular files in one directory using metadata only.
 
 ## Registry and integration
 
@@ -54,6 +55,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Directory listing tests: sh tools/tests/test-dir-list.sh
 - File name search tests: sh tools/tests/test-file-search.sh
 - File extension analyzer tests: sh tools/tests/test-file-ext-report.sh
+- File size analyzer tests: sh tools/tests/test-file-size-report.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -89,4 +91,5 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Read-only Directory Listing: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
 - Read-only File Name Search: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
 - Read-only File Extension Analyzer: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
+- Read-only File Size Analyzer: standalone; implementation, wrapper, documentation, and safety tests added. Test execution is pending.
 - Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
