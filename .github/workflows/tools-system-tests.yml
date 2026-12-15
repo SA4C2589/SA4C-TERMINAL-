@@ -19,8 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: sa4c-tools-tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: sa4c-tools-tests-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   standalone-tools:
