@@ -230,15 +230,13 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   fun sendText(text: String) {
     val v = activeView ?: return
     var i = 0
-    var ctrl = ctrlOn
-    var alt = altOn
+    val modifiers = OneShotTerminalModifiers(ctrlOn, altOn)
     ctrlOn = false
     altOn = false
     while (i < text.length) {
       val cp = text.codePointAt(i)
+      val (ctrl, alt) = modifiers.take()
       v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, ctrl, alt)
-      ctrl = false
-      alt = false
       i += Character.charCount(cp)
     }
   }
