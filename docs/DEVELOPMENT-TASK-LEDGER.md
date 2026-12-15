@@ -38,7 +38,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Existing `sa4c-backup` archives only the selected app-managed Linux root filesystem; shared home files are explicitly excluded.
 - Existing `sa4c-restore` validates gzip integrity and archive path traversal, extracts into staging, and preserves the previous rootfs during replacement.
 - Host regression test executed on 2026-12-15: gzip archive creation and integrity, marker presence, restore round-trip, preservation of the pre-restore rootfs, and corrupt-archive rejection without changing the active rootfs all passed.
-- SAF document-picker controls and Kotlin import/export handling are committed. The helper was syntax/type-checked with lightweight stubs, but no real Android/Compose Gradle build or Android-device test has run. No APK build was triggered.
+- SAF document-picker controls, Kotlin import/export handling, and a confirmed rollback action are committed. The rollback path preserves both rootfs copies and validates the saved distro identity. The helper passed a Kotlin compiler check against lightweight Android/API stubs; the host shell backup/restore regression test and a rollback harness both passed. No real Android/Compose Gradle build, SAF provider integration test, or Android-device test has run. No APK build was triggered.
 - Import rejects archives without the selected distro's expected `ID` in `etc/os-release`, and staging extraction is bounded to 500,000 entries, 16 GiB per entry, and 64 GiB expanded data.
 - Do not call backup/restore fully device-verified until Android/PRoot testing is completed.
 
