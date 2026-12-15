@@ -1,6 +1,7 @@
 package com.example.tools
 
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +45,7 @@ class ToolManagerTest {
   }
 
   @Test fun reportsMissingDependency() {
-    val root = createTempDir()
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     File(root, "test").mkdirs()
     File(root, "test/echo.sh").writeText("echo ok")
     val result = manager(root, available = { false }).runTool("sa4c.test.echo")
@@ -52,7 +53,7 @@ class ToolManagerTest {
   }
 
   @Test fun enforcesPermissionGate() {
-    val root = createTempDir()
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     File(root, "test").mkdirs()
     File(root, "test/echo.sh").writeText("echo ok")
     val result = manager(root, allowed = false).runTool("sa4c.test.echo")
@@ -60,13 +61,13 @@ class ToolManagerTest {
   }
 
   @Test fun rejectsMissingEntrypointAndUnknownTool() {
-    val root = createTempDir()
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     assertEquals(ToolErrorCode.ENTRYPOINT_MISSING, manager(root).runTool("sa4c.test.echo").errorCode)
     assertEquals(ToolErrorCode.TOOL_NOT_FOUND, manager(root).runTool("missing").errorCode)
   }
 
   @Test fun runsThroughInjectedHostAndBoundsOutput() {
-    val root = createTempDir()
+    val root = Files.createTempDirectory("sa4c-tool-test").toFile()
     File(root, "test").mkdirs()
     File(root, "test/echo.sh").writeText("echo ok")
     var seen = ""
