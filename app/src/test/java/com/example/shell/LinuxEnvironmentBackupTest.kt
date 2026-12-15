@@ -167,4 +167,48 @@ class LinuxEnvironmentBackupTest {
     }
   }
 
+
+  @Test
+  fun `refuses to import when a previous recovery copy already exists`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val preserved = File(installer.rootfsDir(Distro.DEBIAN).parentFile, "debian.pre-restore-backup")
+      File(preserved, "keep.txt").apply { parentFile?.mkdirs(); writeText("important-recovery-data") }
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.restore(Distro.DEBIAN, Uri.fromFile(writeArchive(temp)))
+      }
+
+      assertEquals("before-import", File(installer.rootfsDir(Distro.DEBIAN), "etc/sa4c.conf").readText())
+      assertEquals("important-recovery-data", File(preserved, "keep.txt").readText())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `rollback rejects a preserved environment redirected outside app data`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val root = installer.rootfsDir(Distro.DEBIAN)
+      val outside = File(temp, "outside-preserved").apply { mkdirs() }
+      File(outside, ".sa4c-installed").writeText("default\\n")
+      File(outside, "etc").mkdirs()
+      File(outside, "etc/os-release").writeText("ID=debian\\n")
+      File(outside, "keep.txt").writeText("do-not-touch")
+      val preserved = File(root.parentFile, "debian.pre-restore-backup")
+      Files.createSymbolicLink(preserved.toPath(), outside.toPath())
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.rollback(Distro.DEBIAN)
+      }
+
+      assertEquals("before-import", File(root, "etc/sa4c.conf").readText())
+      assertEquals("do-not-touch", File(outside, "keep.txt").readText())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
 }
