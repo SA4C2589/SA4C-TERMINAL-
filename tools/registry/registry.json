@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "registry_version": "1.0.0",
+  "tools": [
+    {
+      "id": "sa4c.developer.go-runner",
+      "name": "Go Language Runner",
+      "description": "Runs a local Go source file or package using the installed Go toolchain.",
+      "version": "1.0.0",
+      "category": "developer",
+      "entrypoint": "developer/go-runner.sh",
+      "execution": {"interface": "posix-shell", "command": "sh"},
+      "requirements": [{"type": "command", "name": "go", "minimum_version": null}],
+      "permissions": {"network": "not-requested-by-wrapper", "filesystem": "read-target-and-go-workspace", "elevation": "never"},
+      "status": {"distribution": "repository", "integration": "standalone", "test_status": "mock-wrapper-tests-passed"}
+    }
+  ]
+}
