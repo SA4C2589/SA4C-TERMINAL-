@@ -73,10 +73,13 @@ def main(argv):
                 mode = info.st_mode
                 bits = stat.S_IMODE(mode)
                 flags = []
-                if bits & stat.S_IWOTH:
-                    flags.append("WORLD-WRITABLE")
-                if bits & stat.S_IWGRP:
-                    flags.append("GROUP-WRITABLE")
+                # Symlink permission bits are not meaningful on common POSIX
+                # filesystems; do not report them as writable risks.
+                if not stat.S_ISLNK(mode):
+                    if bits & stat.S_IWOTH:
+                        flags.append("WORLD-WRITABLE")
+                    if bits & stat.S_IWGRP:
+                        flags.append("GROUP-WRITABLE")
                 records.append((entry.name, kind(mode), bits, ",".join(flags) or "-"))
         records.sort(key=lambda item: (item[0].casefold(), item[0]))
         print(f"Directory: {argv[1]}")
@@ -86,7 +89,7 @@ def main(argv):
             print(f"{bits:04o}  {entry_type:10} {flags:21} {name}")
         if len(records) > MAX_RESULTS:
             print(f"[output limited to {MAX_RESULTS}; {len(records) - MAX_RESULTS} entries omitted]")
-        risky = sum(1 for _, _, bits, _ in records if bits & (stat.S_IWOTH | stat.S_IWGRP))
+        risky = sum(1 for _, _, _, flags in records if flags != "-")
         print(f"Group/world-writable entries: {risky}")
         if truncated:
             print(f"[scan stopped at {MAX_SCANNED} entries; remaining entries were not examined]")
