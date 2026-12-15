@@ -12,7 +12,7 @@ else
 fi
 
 printf 'Shell: %s\n' "${SHELL:-unknown}"
-printf 'Current directory: %s\n' "$(pwd 2>/dev/null || printf 'unavailable')"
+printf '%s\n' 'Current directory: not disclosed'
 
 if command -v getprop >/dev/null 2>&1; then
   api="$(getprop ro.build.version.sdk 2>/dev/null || true)"
