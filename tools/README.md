@@ -73,6 +73,6 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 - Go runner: standalone; mock wrapper tests previously passed. A real Go compile/run in the target Android environment has not been verified.
 - Environment Report: standalone; shell syntax and smoke tests passed in a local POSIX shell test harness.
-- JSON Checker and Formatter: standalone; test script added, execution pending.
+- JSON Checker and Formatter: standalone; wrapper tests passed in a local temporary harness. A full repository checkout run and Android target verification remain pending.
 - Registry: metadata validation and 11 positive/negative contract tests passed in a local fixture harness. Re-run both registry test commands from a full checkout before release.
 - Android Tool Manager and shell adapter: implemented as an isolated integration seam; unit tests added but not executed in this environment. The registry and declared scripts are now packaged as Android assets and can be installed into app-private storage by ToolAssetInstaller. The terminal command dispatcher and on-device execution are not yet integrated; timeout-safe execution through the persistent shell remains a prerequisite. No tool is currently marked integrated.
