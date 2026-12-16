@@ -58,18 +58,31 @@ internal class ShizukuRuntimeAdapter(
     if (!started) return false
 
     return try {
-      if (!Shizuku.pingBinder() || Shizuku.isPreV11()) {
-        refresh()
-        false
-      } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-        refresh()
-        false
-      } else if (Shizuku.shouldShowRequestPermissionRationale()) {
-        refresh()
-        false
-      } else {
-        Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
-        true
+      val binderAlive = Shizuku.pingBinder()
+      val supported = binderAlive && !Shizuku.isPreV11()
+      val permissionGranted = supported &&
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+      val shouldShowRationale = supported &&
+        !permissionGranted && Shizuku.shouldShowRequestPermissionRationale()
+      when (
+        ShizukuPermissionRequestPolicy.decide(
+          serviceAvailable = binderAlive,
+          supported = supported,
+          permissionGranted = permissionGranted,
+          shouldShowRationale = shouldShowRationale,
+        )
+      ) {
+        ShizukuPermissionRequestDecision.REQUEST_ALLOWED -> {
+          Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
+          true
+        }
+        ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST,
+        ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED,
+        ShizukuPermissionRequestDecision.SERVICE_UNAVAILABLE,
+        ShizukuPermissionRequestDecision.UNSUPPORTED -> {
+          refresh()
+          false
+        }
       }
     } catch (_: RuntimeException) {
       publishError()
