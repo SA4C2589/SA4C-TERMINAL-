@@ -41,6 +41,8 @@ internal class ShizukuRuntimeAdapter(
       Shizuku.addRequestPermissionResultListener(permissionResultListener)
       refresh()
     } catch (_: RuntimeException) {
+      // Roll back any listeners registered before a later registration failed.
+      stop()
       publishError()
     }
   }
@@ -48,13 +50,12 @@ internal class ShizukuRuntimeAdapter(
   fun stop() {
     if (!started) return
     started = false
-    try {
-      Shizuku.removeBinderReceivedListener(binderReceivedListener)
-      Shizuku.removeBinderDeadListener(binderDeadListener)
-      Shizuku.removeRequestPermissionResultListener(permissionResultListener)
-    } catch (_: RuntimeException) {
-      // Listener cleanup must not crash the host screen during service teardown.
-    }
+
+    // Attempt every removal independently: one failing callback cleanup must not
+    // leave the remaining listeners registered.
+    runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
+    runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+    runCatching { Shizuku.removeRequestPermissionResultListener(permissionResultListener) }
   }
 
   /**
