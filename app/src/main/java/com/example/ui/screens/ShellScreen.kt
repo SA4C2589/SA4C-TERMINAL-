@@ -149,9 +149,13 @@ private fun TerminalHost(vm: ShellViewModel) {
       // The renderer only paints cells that differ from the theme background, so the view paints it.
       vm.theme // recompose when the theme changes
       view.setBackgroundColor(TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND])
-      if (view.currentSession !== session) view.attachSession(session)
+      if (view.currentSession !== session) {
+        view.attachSession(session)
+        // Request focus only when a different PTY session is attached. Re-requesting it on
+        // every recomposition can steal focus from controls and repeatedly summon the IME.
+        view.requestFocus()
+      }
       view.onScreenUpdated()
-      view.requestFocus()
     },
     onRelease = { view -> if (vm.activeView === view) vm.activeView = null },
   )
