@@ -70,6 +70,34 @@ class ShizukuPermissionRequestPolicyTest {
   }
 
   @Test
+  fun explainedRationaleAllowsExplicitRequest() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.REQUEST_ALLOWED,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = false,
+        shouldShowRationale = true,
+        rationaleExplained = true,
+      ),
+    )
+  }
+
+  @Test
+  fun unexplainedRationaleStillBlocksRequest() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = false,
+        shouldShowRationale = true,
+        rationaleExplained = false,
+      ),
+    )
+  }
+
+  @Test
   fun grantedPermissionTakesPrecedenceOverStaleRationaleFlag() {
     assertEquals(
       ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED,
