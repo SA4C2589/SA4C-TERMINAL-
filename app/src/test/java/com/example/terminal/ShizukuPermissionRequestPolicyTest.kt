@@ -98,6 +98,35 @@ class ShizukuPermissionRequestPolicyTest {
   }
 
   @Test
+  fun pendingRequestBlocksDuplicatePermissionRequest() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.REQUEST_ALREADY_PENDING,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = false,
+        shouldShowRationale = false,
+        requestPending = true,
+      ),
+    )
+  }
+
+  @Test
+  fun pendingRequestTakesPrecedenceOverRationalePrompt() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.REQUEST_ALREADY_PENDING,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = false,
+        shouldShowRationale = true,
+        rationaleExplained = false,
+        requestPending = true,
+      ),
+    )
+  }
+
+  @Test
   fun grantedPermissionTakesPrecedenceOverStaleRationaleFlag() {
     assertEquals(
       ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED,
