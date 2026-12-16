@@ -8,7 +8,9 @@ internal object ProcessTimeoutPolicy {
     timeoutMillis: Long,
   ): Boolean {
     if (timeoutMillis <= 0L) return true
-    val elapsedMillis = (nowElapsedRealtimeMs - startElapsedRealtimeMs).coerceAtLeast(0L)
-    return elapsedMillis >= timeoutMillis
+    if (nowElapsedRealtimeMs < startElapsedRealtimeMs) return false
+    // If the deadline cannot fit in Long, no representable clock sample can reach it.
+    if (startElapsedRealtimeMs > Long.MAX_VALUE - timeoutMillis) return false
+    return nowElapsedRealtimeMs >= startElapsedRealtimeMs + timeoutMillis
   }
 }
