@@ -44,6 +44,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only Empty File Report](files/EMPTY-FILE-REPORT.md): lists zero-byte regular files in one directory using metadata only, with bounded non-recursive scanning.
 - [Read-only Hidden Entry Report](files/HIDDEN-ENTRY-REPORT.md): lists hidden regular files and directories using metadata only, with bounded non-recursive scanning; standalone CI passed on Python 3.8, 3.12, and 3.13 (run #92).
 - [Read-only Symbolic Link Entry Report](files/SYMLINK-ENTRY-REPORT.md): lists symbolic-link entry names without resolving targets; bounded, non-recursive and read-only.
+- [Read-only File Modification-Time Report](files/FILE-MTIME-REPORT.md): lists regular files newest-first using UTC modification timestamps; metadata-only, bounded and non-recursive.
 
 ## Registry and integration
 
@@ -70,6 +71,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Empty file report tests: sh tools/tests/test-empty-file-report.sh
 - Hidden entry report tests: sh tools/tests/test-hidden-entry-report.sh
 - Symbolic link entry report tests: sh tools/tests/test-symlink-entry-report.sh
+- File modification-time report tests: sh tools/tests/test-file-mtime-report.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -109,6 +111,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Empty File Report: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Hidden Entry Report: tool and test group passed in CI run [#92](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723866812), Python 3.8/3.12/3.13.
 - Symbolic Link Entry Report: all 17 standalone test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#100](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724189317).
+- File Modification-Time Report: added; awaiting the 18-group CI matrix.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
