@@ -221,6 +221,32 @@ class LinuxEnvironmentBackupTest {
   }
 
   @Test
+  fun `rollback rejects a preserved environment redirected to another in-app folder`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val root = installer.rootfsDir(Distro.DEBIAN)
+      val sibling = File(root.parentFile, "other-preserved").apply { mkdirs() }
+      File(sibling, ".sa4c-installed").writeText("default\\n")
+      File(sibling, "etc").mkdirs()
+      File(sibling, "etc/os-release").writeText("ID=debian\\n")
+      File(sibling, "keep.txt").writeText("do-not-touch")
+      val preserved = File(root.parentFile, "debian.pre-restore-backup")
+      Files.createSymbolicLink(preserved.toPath(), sibling.toPath())
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.rollback(Distro.DEBIAN)
+      }
+
+      assertEquals("before-import", File(root, "etc/sa4c.conf").readText())
+      assertEquals("do-not-touch", File(sibling, "keep.txt").readText())
+      assertTrue(sibling.isDirectory)
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
   fun `rollback rejects a preserved environment redirected outside app data`() {
     val (temp, installer, backup) = fixture()
     try {
