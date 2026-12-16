@@ -51,11 +51,14 @@ internal class ShizukuRuntimeAdapter(
     if (!started) return
     started = false
 
-    // Attempt every removal independently: one failing callback cleanup must not
-    // leave the remaining listeners registered.
-    runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
-    runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
-    runCatching { Shizuku.removeRequestPermissionResultListener(permissionResultListener) }
+    // Attempt every removal independently for recoverable API failures.
+    runShizukuListenerCleanups(
+      listOf(
+        { Shizuku.removeBinderReceivedListener(binderReceivedListener) },
+        { Shizuku.removeBinderDeadListener(binderDeadListener) },
+        { Shizuku.removeRequestPermissionResultListener(permissionResultListener) },
+      ),
+    )
   }
 
   /**
@@ -213,3 +216,18 @@ internal data class ShizukuRuntimeSnapshot(
   val shouldShowPermissionRationale: Boolean = false,
   val identity: ShizukuServiceIdentity = ShizukuServiceIdentity.UNKNOWN,
 )
+
+
+/**
+ * Runs every listener cleanup despite recoverable API failures.
+ * Fatal JVM errors are not swallowed.
+ */
+internal fun runShizukuListenerCleanups(cleanups: List<() -> Unit>) {
+  cleanups.forEach { cleanup ->
+    try {
+      cleanup()
+    } catch (_: RuntimeException) {
+      // Continue so one failed removal does not block the others.
+    }
+  }
+}
