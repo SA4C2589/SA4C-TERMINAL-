@@ -27,6 +27,7 @@ The runner executes the checks in this order and stops at the first failure:
 15. Read-only Empty File Report tests (zero-byte filtering, non-recursion, symlink handling, invalid limit and target rejection)
 16. Read-only Hidden Entry Report tests (hidden file/directory classification, non-recursion, symlink exclusion, bounded results and invalid target rejection)
 17. Read-only Symbolic Link Entry Report tests (file/directory/broken link identification, no target disclosure, non-recursion, bounded results and invalid target rejection)
+18. Read-only File Modification-Time Report tests (UTC timestamp formatting and ordering, result limits, symlink exclusion, non-recursion, and invalid target rejection)
 
 ## Requirements
 
