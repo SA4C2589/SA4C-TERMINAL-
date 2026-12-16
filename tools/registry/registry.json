@@ -349,6 +349,35 @@
         "integration": "standalone",
         "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
+    },
+    {
+      "id": "sa4c.files.hidden-entry-report",
+      "name": "Read-only Hidden Entry Report",
+      "description": "Lists hidden regular files and directories in one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/hidden-entry-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "pending-ci"
+      }
     }
   ]
 }
