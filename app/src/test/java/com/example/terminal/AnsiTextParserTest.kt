@@ -14,7 +14,7 @@ import org.junit.Test
 class AnsiTextParserTest {
   @Test
   fun `parses standard foreground background and text attributes`() {
-    val parsed = AnsiTextParser.parse("\\u001B[31;44;1;3;4mA", Color.White)
+    val parsed = AnsiTextParser.parse("\u001B[31;44;1;3;4mA", Color.White)
     val span = parsed.spanStyles.single()
 
     assertEquals(0, span.start)
@@ -29,7 +29,7 @@ class AnsiTextParserTest {
   @Test
   fun `supports individual SGR attribute resets and background reset`() {
     val parsed = AnsiTextParser.parse(
-      "\\u001B[31;44;1;3;4mA\\u001B[22;23;24;49mB",
+      "\u001B[31;44;1;3;4mA\u001B[22;23;24;49mB",
       Color.White,
     )
     val resetSpan = parsed.spanStyles.last()
@@ -46,7 +46,7 @@ class AnsiTextParserTest {
   @Test
   fun `full SGR reset restores the default foreground and clears other styling`() {
     val parsed = AnsiTextParser.parse(
-      "\\u001B[31;44;1mA\\u001B[0mB",
+      "\u001B[31;44;1mA\u001B[0mB",
       Color.White,
     )
     val resetSpan = parsed.spanStyles.last()
@@ -59,16 +59,16 @@ class AnsiTextParserTest {
   @Test
   fun `bare carriage return rewrites only its own line`() {
     assertEquals(
-      "header\\nlatest progress\\nfooter",
-      AnsiTextParser.normalizeVt100("header\\nold progress\\rlatest progress\\nfooter"),
+      "header\nlatest progress\nfooter",
+      AnsiTextParser.normalizeVt100("header\nold progress\rlatest progress\nfooter"),
     )
   }
 
   @Test
   fun `carriage return line feed preserves normal line breaks`() {
     assertEquals(
-      "first\\nsecond\\n",
-      AnsiTextParser.normalizeVt100("first\\r\\nsecond\\r\\n"),
+      "first\nsecond\n",
+      AnsiTextParser.normalizeVt100("first\r\nsecond\r\n"),
     )
   }
 
@@ -76,14 +76,14 @@ class AnsiTextParserTest {
   fun `progress updates on a single line keep the latest value`() {
     assertEquals(
       "100%",
-      AnsiTextParser.normalizeVt100("10%\\r50%\\r100%"),
+      AnsiTextParser.normalizeVt100("10%\r50%\r100%"),
     )
   }
 
   @Test
   fun `supports bright foreground and background palette entries and color resets`() {
     val parsed = AnsiTextParser.parse(
-      "\\u001B[90;103mA\\u001B[39;49mB",
+      "\u001B[90;103mA\u001B[39;49mB",
       Color.White,
     )
     val spans = parsed.spanStyles
@@ -97,7 +97,7 @@ class AnsiTextParserTest {
 
   @Test
   fun `supports xterm 256 color foreground and background`() {
-    val parsed = AnsiTextParser.parse("\\u001B[38;5;196;48;5;21mX", Color.White)
+    val parsed = AnsiTextParser.parse("\u001B[38;5;196;48;5;21mX", Color.White)
     val span = parsed.spanStyles.single()
 
     assertEquals(Color(255, 0, 0), span.item.color)
@@ -106,7 +106,7 @@ class AnsiTextParserTest {
 
   @Test
   fun `supports truecolor foreground and background`() {
-    val parsed = AnsiTextParser.parse("\\u001B[38;2;12;34;56;48;2;78;90;123mX", Color.White)
+    val parsed = AnsiTextParser.parse("\u001B[38;2;12;34;56;48;2;78;90;123mX", Color.White)
     val span = parsed.spanStyles.single()
 
     assertEquals(Color(12, 34, 56), span.item.color)
@@ -115,14 +115,14 @@ class AnsiTextParserTest {
 
   @Test
   fun `supports xterm grayscale ramp`() {
-    val parsed = AnsiTextParser.parse("\\u001B[38;5;244mX", Color.White)
+    val parsed = AnsiTextParser.parse("\u001B[38;5;244mX", Color.White)
     assertEquals(Color(128, 128, 128), parsed.spanStyles.single().item.color)
   }
 
   @Test
   fun `supports strike through and resets it without removing underline`() {
     val parsed = AnsiTextParser.parse(
-      "\\u001B[4;9mA\\u001B[29mB\\u001B[24mC",
+      "\u001B[4;9mA\u001B[29mB\u001B[24mC",
       Color.White,
     )
     val spans = parsed.spanStyles
