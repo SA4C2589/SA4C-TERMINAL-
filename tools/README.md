@@ -68,6 +68,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - File line counter tests: sh tools/tests/test-file-line-count.sh
 - Empty file report tests: sh tools/tests/test-empty-file-report.sh
 - Hidden entry report tests: sh tools/tests/test-hidden-entry-report.sh
+- Symbolic link entry report tests: sh tools/tests/test-symlink-entry-report.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -105,7 +106,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Android Tool Manager and Asset Installer: isolated code and Robolectric tests passed in GitHub Actions run 49542240046. The host must provide a version-check callback for version-constrained dependencies; otherwise those dependencies fail closed. The terminal dispatcher is not wired to the adapter, timeout-safe execution is still a host responsibility, and no tool is marked integrated.
 - File Line Counter: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Empty File Report: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
-- Hidden Entry Report: newly added; CI status pending.
+- Hidden Entry Report: tool and test group passed in CI run [#92](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723866812), Python 3.8/3.12/3.13.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
