@@ -12,8 +12,8 @@ mkdir "$TMP/dir/.hidden-dir"
 ln -s "$TMP/dir/.hidden-file" "$TMP/dir/.hidden-link"
 out=$(sh "$TOOL" "$TMP/dir")
 printf '%s\n' "$out" | grep -qx 'Hidden entries: 2'
-printf '%s\n' "$out" | grep -qx '.hidden-file [file]'
-printf '%s\n' "$out" | grep -qx '.hidden-dir [directory]'
+printf '%s\n' "$out" | grep -F -x -q '.hidden-file [file]'
+printf '%s\n' "$out" | grep -F -x -q '.hidden-dir [directory]'
 if printf '%s\n' "$out" | grep -q 'nested\|hidden-link\|visible'; then
   echo "FAIL: recursive scan or symlink/visible entry included" >&2; exit 1
 fi
