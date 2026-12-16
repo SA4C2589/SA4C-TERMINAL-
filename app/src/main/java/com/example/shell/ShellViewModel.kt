@@ -75,6 +75,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   val storageRequests: SharedFlow<Unit> = _storageRequests
   private var apiBridge: ApiBridge? = null
   private var lastCreate = 0L
+  @Volatile private var isClearing = false
 
   private val _installState = MutableStateFlow<InstallState>(InstallState.Idle)
   val installState: StateFlow<InstallState> = _installState
@@ -161,6 +162,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   // ---- sessions ---------------------------------------------------------------------------------
 
   fun newSession(startCommand: String? = null) {
+    if (isClearing) return
     val home = installer.homeDir.absolutePath
     val shell = if (nativeReady) "${NativeBootstrap.prefix(ShellEnv.filesDir(ctx)).path}/bin/bash" else "/system/bin/sh"
     val name = shell.substringAfterLast('/')
@@ -204,8 +206,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     if (idx == activeIndex) terminalModifierState.clear()
     sessions.removeAt(idx)
     if (sessions.isEmpty()) {
-      // A shell that dies right after start would loop forever; stop and let the user retry.
-      if (System.currentTimeMillis() - lastCreate < 2000) crashed = true else newSession()
+      // Do not respawn a PTY while the ViewModel is shutting down.
+      val elapsed = System.currentTimeMillis() - lastCreate
+      if (SessionLifecyclePolicy.didExitImmediately(isClearing, elapsed)) crashed = true
+      else if (SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing, elapsed)) newSession()
     } else {
       // Removing a tab before the active one shifts its index; keep the same PTY selected.
       activeIndex = SessionSelection.afterRemoval(activeIndex, idx, sessions.size)
@@ -397,6 +401,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   override fun onCleared() {
+    isClearing = true
     installJob?.cancel()
     apiBridge?.stop()
     sessions.toList().forEach { it.finishIfRunning() }
