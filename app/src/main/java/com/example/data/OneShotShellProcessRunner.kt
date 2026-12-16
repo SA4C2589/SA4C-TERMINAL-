@@ -18,6 +18,14 @@ internal object OneShotShellProcessRunner {
     val outputTruncated: Boolean,
   )
 
+  private fun Thread.joinQuietly(timeoutMillis: Long) {
+    try {
+      join(timeoutMillis)
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+    }
+  }
+
   fun run(
     command: List<String>,
     workDir: File,
@@ -85,8 +93,8 @@ internal object OneShotShellProcessRunner {
       Thread.currentThread().interrupt()
       throw IOException("Interrupted while waiting for one-shot shell command.", interrupted)
     } finally {
-      writer.join(500L)
-      reader.join(1_000L)
+      writer.joinQuietly(500L)
+      reader.joinQuietly(1_000L)
       if (reader.isAlive) {
         runCatching { process.inputStream.close() }
         reader.interrupt()
