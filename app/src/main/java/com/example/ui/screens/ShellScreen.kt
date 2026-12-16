@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +79,9 @@ fun ShellScreen(vm: ShellViewModel) {
   @Suppress("UNUSED_VARIABLE") val tick = vm.titleTick
 
   val context = LocalContext.current
+  val density = LocalDensity.current
+  // The installer banner should not steal vertical space while the software keyboard is open.
+  val imeVisible = WindowInsets.ime.getBottom(density) > 0
   val storageLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
       vm.onStorageResult(result.values.any { it })
@@ -91,7 +97,7 @@ fun ShellScreen(vm: ShellViewModel) {
 
   Column(modifier = Modifier.fillMaxSize().background(TerminalBg).imePadding()) {
     TabsRow(vm)
-    InstallBanner(vm, installState)
+    if (!imeVisible) InstallBanner(vm, installState)
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       val session = vm.activeSession
