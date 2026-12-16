@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.example.terminal.RootAccessResult
 import com.example.terminal.RootAccessStatus
 import com.example.terminal.RootBridge
+import com.example.terminal.ShizukuConnectionState
+import com.example.terminal.ShizukuRuntimeAdapter
+import com.example.terminal.ShizukuRuntimeSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +47,7 @@ import kotlinx.coroutines.withContext
 fun PermissionCenterScreen() {
   var rootResult by remember { mutableStateOf<RootAccessResult?>(null) }
   var checking by remember { mutableStateOf(false) }
+  var shizukuSnapshot by remember { mutableStateOf(ShizukuRuntimeSnapshot()) }
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -51,6 +55,14 @@ fun PermissionCenterScreen() {
     mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
   }
   val scope = rememberCoroutineScope()
+  val shizukuAdapter = remember {
+    ShizukuRuntimeAdapter { snapshot -> shizukuSnapshot = snapshot }
+  }
+
+  DisposableEffect(shizukuAdapter) {
+    shizukuAdapter.start()
+    onDispose { shizukuAdapter.stop() }
+  }
 
   fun refreshAndroidPermissionStatus() {
     overlayGranted = Settings.canDrawOverlays(context)
@@ -155,6 +167,56 @@ fun PermissionCenterScreen() {
         Text("ADB Mode", style = MaterialTheme.typography.titleMedium)
         Text("NOT CONNECTED", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         Text("An authorized ADB transport has not been integrated yet. USB or wireless debugging is not assumed to be connected.")
+      }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().testTag("permission_shizuku_mode")) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Shizuku Mode", style = MaterialTheme.typography.titleMedium)
+        val shizukuLabel = when (shizukuSnapshot.state) {
+          ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE -> "SERVICE UNAVAILABLE"
+          ShizukuConnectionState.SERVICE_AVAILABLE -> "SERVICE AVAILABLE"
+          ShizukuConnectionState.AUTHORIZATION_REQUIRED -> "AUTHORIZATION REQUIRED"
+          ShizukuConnectionState.AUTHORIZED -> "AUTHORIZED — NOT CONNECTED"
+          ShizukuConnectionState.CONNECTED -> "CONNECTED"
+          ShizukuConnectionState.DISCONNECTED -> "DISCONNECTED"
+          ShizukuConnectionState.UNSUPPORTED -> "UNSUPPORTED SERVICE VERSION"
+          ShizukuConnectionState.ERROR -> "STATUS CHECK ERROR"
+        }
+        Text(
+          shizukuLabel,
+          color = if (shizukuSnapshot.state == ShizukuConnectionState.CONNECTED) {
+            MaterialTheme.colorScheme.primary
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
+          style = MaterialTheme.typography.labelLarge,
+        )
+        Text(
+          when (shizukuSnapshot.state) {
+            ShizukuConnectionState.CONNECTED ->
+              "The Shizuku Binder is alive and SA4C authorization is currently granted. No remote commands are enabled by this status."
+            ShizukuConnectionState.AUTHORIZATION_REQUIRED ->
+              "The service is available, but SA4C has not been authorized. Permission has not been requested automatically."
+            ShizukuConnectionState.AUTHORIZED ->
+              "Authorization is present, but a live Binder connection has not been confirmed."
+            ShizukuConnectionState.UNSUPPORTED ->
+              "The installed Shizuku service API version is not supported by this integration."
+            ShizukuConnectionState.DISCONNECTED ->
+              "The Shizuku service connection was lost. Standard Mode remains available."
+            ShizukuConnectionState.ERROR ->
+              "Shizuku status could not be checked. Standard Mode remains available."
+            else ->
+              "Optional Shizuku integration is not currently connected. Standard Mode remains available."
+          },
+          style = MaterialTheme.typography.bodySmall,
+        )
+        if (shizukuSnapshot.identity != com.example.terminal.ShizukuServiceIdentity.UNKNOWN) {
+          Text(
+            "Reported service identity: ${shizukuSnapshot.identity.name}",
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
       }
     }
 
