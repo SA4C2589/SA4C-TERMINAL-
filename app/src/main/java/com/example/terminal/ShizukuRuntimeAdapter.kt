@@ -183,13 +183,19 @@ internal class ShizukuRuntimeAdapter(
 
   private fun publish(snapshot: ShizukuRuntimeSnapshot) {
     latestSnapshot = snapshot
-    onSnapshotChanged(snapshot)
+    notifyShizukuSnapshotObserver(snapshot, onSnapshotChanged)
   }
 
   private companion object {
     const val PERMISSION_REQUEST_CODE = 0x5341
   }
 }
+
+/** Delivers a status snapshot without allowing observer failures to escape into Shizuku callbacks. */
+internal fun notifyShizukuSnapshotObserver(
+  snapshot: ShizukuRuntimeSnapshot,
+  observer: (ShizukuRuntimeSnapshot) -> Unit,
+): Boolean = runCatching { observer(snapshot) }.isSuccess
 
 internal data class ShizukuRuntimeSnapshot(
   val state: ShizukuConnectionState = ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
