@@ -71,3 +71,23 @@ class OneShotTerminalModifiersTest {
     assertEquals(0, SessionSelection.afterRemoval(activeIndex = 3, removedIndex = 3, remainingCount = 0))
   }
 }
+
+class SessionLifecyclePolicyTest {
+  @Test
+  fun `last session exits immediately outside shutdown and exposes retry state`() {
+    assertEquals(true, SessionLifecyclePolicy.didExitImmediately(isClearing = false, elapsedSinceLastCreateMs = 1_999))
+    assertEquals(false, SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing = false, elapsedSinceLastCreateMs = 1_999))
+  }
+
+  @Test
+  fun `last session exits after retry window and requests a replacement`() {
+    assertEquals(false, SessionLifecyclePolicy.didExitImmediately(isClearing = false, elapsedSinceLastCreateMs = 2_000))
+    assertEquals(true, SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing = false, elapsedSinceLastCreateMs = 2_000))
+  }
+
+  @Test
+  fun `viewmodel shutdown never reports crash or respawns a session`() {
+    assertEquals(false, SessionLifecyclePolicy.didExitImmediately(isClearing = true, elapsedSinceLastCreateMs = 10_000))
+    assertEquals(false, SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing = true, elapsedSinceLastCreateMs = 10_000))
+  }
+}
