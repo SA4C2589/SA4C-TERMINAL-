@@ -90,8 +90,8 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 ## Verified status
 
-- Standalone Tools System suite: passed all 12 test groups on Python 3.8, 3.12, and 3.13 after the latest fixes (GitHub Actions run 49543221809).
-- Registry: 16 positive/negative contract tests pass in the previously completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android JVM tests passed in GitHub Actions run 49542240046.
+- Standalone Tools System suite: all 13 test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [49681130213](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49681130213), on tools commit `03b71fe20f4f6e7878165eba6f1fa296ebd82213`. The run validates the standalone tools suite; it is not an Android/PRoot device test.
+- Registry: 16 positive/negative contract tests pass in the completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android Tool Manager JVM tests passed in GitHub Actions run [49583513845](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49583513845).
 - Go runner: wrapper tests use a mock go executable; they do not compile a real Go program. Module proxy, checksum database, and toolchain auto-downloads are disabled during go run. The launched program is not sandboxed and may use the current user's permissions.
 - Environment Report: smoke tests now also verify that the current directory path is not disclosed.
 - JSON Checker and Formatter: input is read with a hard 10 MiB bound (including stdin); source files are never modified.
