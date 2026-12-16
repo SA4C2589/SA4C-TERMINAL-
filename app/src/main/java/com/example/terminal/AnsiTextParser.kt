@@ -16,23 +16,24 @@ import com.example.ui.theme.WindowsAzure
 
 object AnsiTextParser {
 
-  private val ansiSgrRegex = Regex("\\u001B\\[([0-9;]*)m")
-  private val nonSgrControlRegex = Regex("\\u001B\\[[0-9;?]*[A-Za-ln-z]|\\u001B\\][^\\u0007\\u001B]*(?:\\u0007|\\u001B\\\\)")
+  private val ansiSgrRegex = Regex("""\x1B\[([0-9;]*)m""")
+  private val nonSgrControlRegex =
+    Regex("""\x1B\[[0-9;?]*[A-Za-ln-z]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)""")
 
   fun normalizeVt100(raw: String): String {
     val cleaned = nonSgrControlRegex.replace(raw, "")
-    if (!cleaned.contains('\\r')) return cleaned
+    if (!cleaned.contains('\r')) return cleaned
 
     // CRLF is a line break; a bare CR rewrites only the current line.
     return cleaned
-      .replace("\\r\\n", "\\n")
-      .split('\\n')
-      .joinToString("\\n") { line -> line.substringAfterLast('\\r') }
+      .replace("\r\n", "\n")
+      .split('\n')
+      .joinToString("\n") { line -> line.substringAfterLast('\r') }
   }
 
   fun parse(rawInput: String, defaultColor: Color): AnnotatedString {
     val raw = normalizeVt100(rawInput)
-    if (!raw.contains('\\u001B')) {
+    if (!raw.contains('\u001B')) {
       return AnnotatedString(raw)
     }
     return buildAnnotatedString {
@@ -99,7 +100,7 @@ object AnsiTextParser {
             9 -> style.copy(textDecoration = combineDecorations(style.textDecoration, TextDecoration.LineThrough))
             22 -> style.copy(fontWeight = FontWeight.Normal)
             23 -> style.copy(fontStyle = FontStyle.Normal)
-            24 -> style.copy(textDecoration = TextDecoration.None)
+            24 -> style.copy(textDecoration = withoutDecoration(style.textDecoration, TextDecoration.Underline))
             29 -> style.copy(textDecoration = withoutDecoration(style.textDecoration, TextDecoration.LineThrough))
             30, 90 -> style.copy(color = ansiPaletteColor(code))
             in 31..37, in 91..97 -> style.copy(color = ansiPaletteColor(code))
@@ -117,14 +118,17 @@ object AnsiTextParser {
 
   private fun combineDecorations(current: TextDecoration?, added: TextDecoration): TextDecoration {
     val decorations = mutableListOf<TextDecoration>()
-    if (current != null && current != TextDecoration.None) decorations += current
+    if (current != null && current != TextDecoration.None) {
+      if (current.contains(TextDecoration.Underline)) decorations += TextDecoration.Underline
+      if (current.contains(TextDecoration.LineThrough)) decorations += TextDecoration.LineThrough
+    }
     if (added !in decorations) decorations += added
     return TextDecoration.combine(decorations)
   }
 
   private fun withoutDecoration(current: TextDecoration?, removed: TextDecoration): TextDecoration {
     if (current == null || current == TextDecoration.None) return TextDecoration.None
-    val remaining = listOf(TextDecoration.Underline, TextDecoration.LineThrough, TextDecoration.Overline)
+    val remaining = listOf(TextDecoration.Underline, TextDecoration.LineThrough)
       .filter { it != removed && current.contains(it) }
     return if (remaining.isEmpty()) TextDecoration.None else TextDecoration.combine(remaining)
   }
