@@ -100,11 +100,19 @@ class LinuxEnvironmentBackup(
 
 
   fun hasPreviousBackup(distro: Distro): Boolean {
-    val parent = File(context.filesDir, "distro").canonicalFile
-    val preserved = checkedChild(parent, "${distro.id}.pre-restore-backup")
-    val canonicalPreserved = preserved.canonicalFile
-    return canonicalPreserved.parentFile == parent && canonicalPreserved.isDirectory &&
-      File(canonicalPreserved, ".sa4c-installed").isFile
+    return try {
+      val parent = File(context.filesDir, "distro").canonicalFile
+      val preserved = checkedChild(parent, "${distro.id}.pre-restore-backup")
+      val canonicalPreserved = preserved.canonicalFile
+      val marker = File(canonicalPreserved, ".sa4c-installed")
+      canonicalPreserved.parentFile == parent && canonicalPreserved.isDirectory &&
+        AndroidFs.readlink(marker) == null && marker.isFile &&
+        marker.canonicalFile.toPath().startsWith(canonicalPreserved.toPath())
+    } catch (_: IOException) {
+      // This is a UI visibility check: an unsafe or unreadable recovery path
+      // should hide the rollback action rather than crash composition.
+      false
+    }
   }
 
   /**
