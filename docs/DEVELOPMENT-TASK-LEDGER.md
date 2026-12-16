@@ -63,6 +63,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
+| D11-T36 | Extend terminal ANSI SGR support to xterm 256-color indexed foreground/background and 24-bit truecolor foreground/background; add regression tests for color cube, grayscale ramp, and truecolor channels. | `70276ae5ccbb6c53a4f119adf0c53183581cc54d`, `b1f09ec30995121de3aedba8cf030c2429b13bc9` | Implementation and tests pushed. CI run `49724528911` was cancelled by a newer push; replacement run `49724545417` is in progress. Not counted complete until a green test result is confirmed. |
 
 ## Deferred for later device validation
 
