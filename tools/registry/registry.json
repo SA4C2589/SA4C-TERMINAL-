@@ -465,6 +465,35 @@
         "integration": "standalone",
         "test_status": "pending-ci"
       }
+    },
+    {
+      "id": "sa4c.files.text-encoding-probe",
+      "name": "Read-only Text Encoding Probe",
+      "description": "Inspects a bounded prefix of one regular file for common byte-order marks, UTF-8 validity, and binary-like markers without printing contents.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/text-encoding-probe.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-prefix-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "pending-ci"
+      }
     }
   ]
 }
