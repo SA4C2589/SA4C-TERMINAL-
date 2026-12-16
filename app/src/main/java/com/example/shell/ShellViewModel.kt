@@ -53,8 +53,13 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   val sessions = mutableStateListOf<TerminalSession>()
   var activeIndex by mutableIntStateOf(0)
-  var ctrlOn by mutableStateOf(false)
-  var altOn by mutableStateOf(false)
+  private val terminalModifierState = TerminalModifierState()
+  var ctrlOn: Boolean
+    get() = terminalModifierState.ctrlOn
+    set(value) { terminalModifierState.ctrlOn = value }
+  var altOn: Boolean
+    get() = terminalModifierState.altOn
+    set(value) { terminalModifierState.altOn = value }
   var fontSp by mutableIntStateOf(prefs.getInt("font_sp", 12).coerceIn(8, 30))
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
@@ -166,6 +171,8 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         else -> arrayOf(name)
       }
     val session = TerminalSession(shell, home, args, ShellEnv.build(ctx, nativeReady), 4000, sessionClient)
+    // A newly selected tab must never inherit Ctrl/Alt toggles from the previous session.
+    terminalModifierState.clear()
     lastCreate = System.currentTimeMillis()
     crashed = false
     sessions.add(session)
@@ -185,12 +192,16 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun selectSession(index: Int) {
-    if (index in sessions.indices) activeIndex = index
+    if (index in sessions.indices && index != activeIndex) {
+      terminalModifierState.clear()
+      activeIndex = index
+    }
   }
 
   private fun removeSession(s: TerminalSession) {
     val idx = sessions.indexOf(s)
     if (idx < 0) return
+    if (idx == activeIndex) terminalModifierState.clear()
     sessions.removeAt(idx)
     if (sessions.isEmpty()) {
       // A shell that dies right after start would loop forever; stop and let the user retry.
