@@ -98,7 +98,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 ## Verified status
 
-- Standalone Tools System suite: all 15 test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [49723376040](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723376040), on the Empty File Report update commit `311581c08f4b59252271cebf6eea190ff0eea87e`. The run validates the standalone tools suite; it is not an Android/PRoot device test.
+- Standalone Tools System suite: all 17 test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#100](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724189317). The run validates the standalone tools suite; it is not an Android/PRoot device test.
 - Registry: 16 positive/negative contract tests pass in the completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android Tool Manager JVM tests passed in GitHub Actions run [49583513845](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49583513845).
 - Go runner: wrapper tests use a mock go executable; they do not compile a real Go program. Module proxy, checksum database, and toolchain auto-downloads are disabled during go run. The launched program is not sandboxed and may use the current user's permissions.
 - Environment Report: smoke tests now also verify that the current directory path is not disclosed.
