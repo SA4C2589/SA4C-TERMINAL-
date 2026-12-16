@@ -79,7 +79,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
 | D11-T41 | Preserve the selected PTY tab when closing a different tab before it: adjust the active index after removal and add JVM regression coverage for earlier, active, later, last-tab, and empty-list cases. | `c7b2baf99bd1a847ed0d08b2136c254d774962f3` | Complete. Android JVM CI run `49734009520` succeeded; Android source compilation and all JVM unit tests passed, including the five tab-selection regression cases. Physical multi-tab interaction remains unverified on-device. |
-| D11-T42 | Prevent ShellViewModel shutdown from triggering the normal empty-session recovery path: mark the ViewModel as clearing before finishing PTYs, block new session creation during teardown, and add pure JVM policy tests for immediate exit, normal restart, and shutdown suppression. | `22342209beb2337d8209da820dbb671f31d440e4`, `c306942b9ad976dda78fac650dc82e0ba336bc87`, `ea6ce6a80a397e8c05925faa12817ea4e93e0426` | Implementation and three regression tests committed; Android JVM CI validation pending. |
+| D11-T42 | Prevent ShellViewModel shutdown from triggering the normal empty-session recovery path: mark the ViewModel as clearing before finishing PTYs, block new session creation during teardown, and add pure JVM policy tests for immediate exit, normal restart, and shutdown suppression. | `22342209beb2337d8209da820dbb671f31d440e4`, `c306942b9ad976dda78fac650dc82e0ba336bc87`, `ea6ce6a80a397e8c05925faa12817ea4e93e0426` | Complete. Android JVM CI run `49734557993` succeeded; Android source compilation and all JVM unit tests passed, including the three lifecycle-policy regression tests. Physical Android shutdown behavior remains unverified on-device. |
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Complete. Included in the successful Android JVM CI run `49733401572`; source compilation and all unit tests passed on the branch containing this change. Physical keyboard/IME layout behavior remains unverified on-device. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
 | D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Complete. Android JVM CI run `49733401572` succeeded; source compilation and all unit tests passed after correcting the JUnit test-class brace. |
@@ -103,10 +103,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 41
+- Completed task rows credited toward the milestone: 42
 - Target: 120
-- Remaining completed tasks: 79
+- Remaining completed tasks: 78
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
