@@ -262,6 +262,35 @@
         "integration": "standalone",
         "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
+    },
+    {
+      "id": "sa4c.files.sha256",
+      "name": "Read-only SHA-256 File Hasher",
+      "description": "Computes a streaming SHA-256 digest for one explicitly named regular file without modifying it.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-hash.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-pending"
+      }
     }
   ]
 }
