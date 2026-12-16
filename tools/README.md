@@ -39,6 +39,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only File Extension Analyzer](files/FILE-EXT-REPORT.md): summarizes regular-file counts by extension in one directory without reading contents or recursing.
 - [Read-only File Size Analyzer](files/FILE-SIZE-REPORT.md): reports total size and largest regular files in one directory using metadata only.
 - [Read-only Permission Auditor](files/PERMISSION-AUDIT.md): reports permission modes and group/world-writable flags without changing permissions.
+- [Read-only SHA-256 File Hasher](files/FILE-HASH.md): computes a streaming digest for one regular file without modifying it; rejects symlinks.
 
 ## Registry and integration
 
@@ -60,6 +61,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - File extension analyzer tests: sh tools/tests/test-file-ext-report.sh
 - File size analyzer tests: sh tools/tests/test-file-size-report.sh
 - Permission auditor tests: sh tools/tests/test-permission-audit.sh
+- SHA-256 file hasher tests: sh tools/tests/test-file-hash.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
