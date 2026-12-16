@@ -191,11 +191,19 @@ internal class ShizukuRuntimeAdapter(
   }
 }
 
-/** Delivers a status snapshot without allowing observer failures to escape into Shizuku callbacks. */
+/**
+ * Delivers a status snapshot while containing recoverable observer failures.
+ * Fatal JVM errors are deliberately allowed to propagate.
+ */
 internal fun notifyShizukuSnapshotObserver(
   snapshot: ShizukuRuntimeSnapshot,
   observer: (ShizukuRuntimeSnapshot) -> Unit,
-): Boolean = runCatching { observer(snapshot) }.isSuccess
+): Boolean = try {
+  observer(snapshot)
+  true
+} catch (_: RuntimeException) {
+  false
+}
 
 internal data class ShizukuRuntimeSnapshot(
   val state: ShizukuConnectionState = ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
