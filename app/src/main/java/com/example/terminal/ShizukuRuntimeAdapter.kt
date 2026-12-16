@@ -125,11 +125,14 @@ internal class ShizukuRuntimeAdapter(
     try {
       val binderAlive = Shizuku.pingBinder()
       if (!binderAlive) {
+        permissionRequestPending = false
         publish(
-          ShizukuRuntimeSnapshot(
-            state = ShizukuConnectionStatePolicy.resolve(
-              serviceAvailable = false,
-              wasConnected = wasConnected,
+          snapshotAfterShizukuServiceUnavailable(
+            ShizukuRuntimeSnapshot(
+              state = ShizukuConnectionStatePolicy.resolve(
+                serviceAvailable = false,
+                wasConnected = wasConnected,
+              ),
             ),
           ),
         )
@@ -229,6 +232,11 @@ internal fun notifyShizukuSnapshotObserver(
 }
 
 
+
+/** Clears transient permission-request state when Shizuku Binder is unavailable. */
+internal fun snapshotAfterShizukuServiceUnavailable(
+  snapshot: ShizukuRuntimeSnapshot,
+): ShizukuRuntimeSnapshot = snapshot.copy(permissionRequestPending = false)
 
 /** Clears transient permission-request state after an adapter runtime error. */
 internal fun snapshotAfterShizukuRuntimeError(
