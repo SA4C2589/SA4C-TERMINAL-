@@ -61,6 +61,12 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
+| D11-T35 | Extend ANSI SGR parser regression coverage for bright foreground/background palette entries and independent foreground/background color resets. | `b0e4b31fbbbb92d3f8662b89c6e204154cd1f168` | Test committed; Android JVM CI result not yet available. |
+
+## Deferred for later device validation
+
+| Task ID | Description | Commit SHA(s) | Status |
+|---|---|---|---|
 | D11-T12 | Add Android Storage Access Framework export/import for a selected Linux rootfs. Export uses the existing app-managed backup script; import extracts into staging with bounded entry/expanded-size limits, validates the SA4C marker and distribution identity, preserves the previous rootfs, and confirms before replacing the current environment. | `7c2b2420834070eced9666a16dd5bae5881d7fdf`, `d97f1e6572daf7cf86e03831bccffd09dcb913eb`, `fb0eaaa8e138715d0bdddd19a2488be989d462e1`, `61b218682bcc1ed682e5a5d57289f774c9d7170e`, `a0d2bf7e1a276d0e72e512ad957f85f7c25bc5ad`, `c3b537d171e9b8a362daaf2c43d11c228d0dc21e`, `eb333d56a0ef02355fb9d7011c6820a5fe09ed9f`, `c0f33dc6a4e3914fbdc56182aea26f320c8027df`, `a8a45303e7d1aa4150b87b8da05116743808ad6d`, `0fb11be931641575865670d5e3810eb1b8f32b07`, `5c33b2f8fac70b9a93f9513dbc929aa2c8daec4d`, `9b2aeefa9e666bb3d938942ff6496aa2a07df53d`, `e6d7c0d56aea06bde658a466ab0bccb8ae166a3f`, `fd03b34d73ec0bc24ab7069571014f3ec414fcd9` | Implementation committed. Host backup/restore round-trip passed. Seven Robolectric cases passed in CI run `49583513845`; two recovery-visibility symlink tests passed in CI run `49721978673`. Added a further regression test proving rollback rejects recovery symlinks redirected to a sibling folder inside app data or a symlinked install marker, preserving the active environment; all 11 Robolectric tests passed in CI run `49722441824` (including symlinked-marker rollback rejection). Real SAF picker/provider and physical Android/PRoot validation remain pending; task remains in progress and is not counted complete. |
 
 ## Backup/restore scope and limitations
@@ -81,4 +87,5 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Remaining completed tasks: 87
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
+- Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
