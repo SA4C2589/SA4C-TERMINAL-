@@ -436,6 +436,35 @@
         "integration": "standalone",
         "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
+    },
+    {
+      "id": "sa4c.files.directory-entry-count",
+      "name": "Read-only Directory Entry Counter",
+      "description": "Counts immediate directory entries by filesystem type without recursion or following symbolic links.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/dir-entry-count.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "pending-ci"
+      }
     }
   ]
 }
