@@ -57,11 +57,12 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T33 | Harden the built-in HTTP file server path resolution: parse request URI paths correctly, canonicalize requested targets, enforce a separator-aware boundary under the configured document root, and reject traversal or external symlink escapes. Preserve literal plus signs in file names and add four JVM regression cases. | `3b2dc6161b3cc90214b58107eec072b8a8b812d1`, `a2e13256b742e82b4ce192a952a4ac7b22bbbe0b`, `0c2be505de7550c6b3e8657c7c2971afc3adf701`, `afdf88a55b3d1a2181be784e6241f93ca169bde6` | HTTP path resolver and four regression cases committed and read back; the full Android JVM suite passed in run `49543140174`. Live server requests not exercised. |
 | D11-T34 | Establish a branch-scoped Android JVM CI workflow that provisions JDK 21 and Android SDK 36, caches Gradle dependencies, compiles app sources, and runs unit tests. Fix CI-discovered test blockers: secure temporary-directory usage, malformed root-access test placement/fixtures, dynamic registry-size assertion, and absolute curl output-path handling. | `955ca915bd5b64f9f19fcc52433d113ceda3e10c`, `e644205e2a8f6f632db26dd823194c1d7203ff2a`, `6e859dfbb9269658c940eb382c8394c1d7203ff2a`, `4dac13cffb481aa659edb3fa62770113f931938b`, `46c5bb4eddf56adbe3d4d58a982ebd38e837b041`, `1d49cc5558f999b2c0bfb78c1746150ab9c5bf19`, `5f9de53f381b7ec738ff05e826179b41a0406188`, `a9e7843db06e9eb5c1cdc2cf5f481bb19de167ab`, `c3d08e52f724bc839caf4bccbef0c21eb19d0d8f`, `4b5b9673e758f02df1f2eb6c9a5f1d4a78d9e0c8` | Workflow verified on `second-edition`; full Android Gradle/JVM suite passed in run `49543140174` after all test blockers were corrected. The workflow does not build an APK. |
 
+| D11-T35 | Extend ANSI SGR parser regression coverage for bright foreground/background palette entries and independent foreground/background color resets. | `b0e4b31fbbbb92d3f8662b89c6e204154cd1f168` | Parser and tests compiled; 59 JVM tests completed, with this parser test class passing. Four unrelated Robolectric-dependent test classes failed during Maven artifact retrieval (network I/O), so the overall workflow was not green. |
+
 ## In progress (not counted toward the milestone yet)
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| D11-T35 | Extend ANSI SGR parser regression coverage for bright foreground/background palette entries and independent foreground/background color resets. | `b0e4b31fbbbb92d3f8662b89c6e204154cd1f168` | Test committed; Android JVM CI result not yet available. |
 
 ## Deferred for later device validation
 
@@ -82,9 +83,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 33
+- Completed task rows credited toward the milestone: 34
 - Target: 120
-- Remaining completed tasks: 87
+- Remaining completed tasks: 86
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
