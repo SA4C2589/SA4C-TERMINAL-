@@ -1,6 +1,7 @@
 package com.example.terminal
 
 import android.os.Build
+import android.os.SystemClock
 import com.example.model.TerminalLineKind
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -23,8 +24,14 @@ object RootBridge {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       return proc.waitFor(timeout, unit)
     }
-    val deadline = System.currentTimeMillis() + unit.toMillis(timeout)
-    while (System.currentTimeMillis() < deadline) {
+    val startElapsedRealtime = SystemClock.elapsedRealtime()
+    val timeoutMillis = unit.toMillis(timeout)
+    while (!ProcessTimeoutPolicy.hasTimedOut(
+        startElapsedRealtimeMs = startElapsedRealtime,
+        nowElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+        timeoutMillis = timeoutMillis,
+      )
+    ) {
       val exited =
         try {
           proc.exitValue()
