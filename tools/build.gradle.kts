@@ -1,7 +1,7 @@
 // :tools — pure Kotlin/JVM module (no Android, no Robolectric). TOOLS-T01.
-// To enable: add  include(":tools")  to the root settings.gradle.kts (see docs/TOOLS-T01-HANDOFF.md).
+// Registered in the root settings.gradle.kts; kept Android- and Robolectric-free.
 plugins {
-    kotlin("jvm")   // version comes from the root project's plugin configuration; see handoff notes
+    alias(libs.plugins.kotlin.jvm)
 }
 
 // Repositories are intentionally NOT declared here: the root settings/dependencyResolutionManagement owns them.
