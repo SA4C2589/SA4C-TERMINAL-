@@ -90,4 +90,10 @@ class SessionLifecyclePolicyTest {
     assertEquals(false, SessionLifecyclePolicy.didExitImmediately(isClearing = true, elapsedSinceLastCreateMs = 10_000))
     assertEquals(false, SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing = true, elapsedSinceLastCreateMs = 10_000))
   }
+
+  @Test
+  fun `negative elapsed duration is treated as zero`() {
+    assertEquals(true, SessionLifecyclePolicy.didExitImmediately(isClearing = false, elapsedSinceLastCreateMs = -1))
+    assertEquals(false, SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing = false, elapsedSinceLastCreateMs = -1))
+  }
 }
