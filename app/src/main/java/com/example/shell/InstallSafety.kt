@@ -80,15 +80,20 @@ object InstallSafety {
     return actual == expected
   }
 
+  /** Adds non-negative byte counts without allowing signed Long overflow. */
+  internal fun saturatingAddBytes(totalBytes: Long, additionalBytes: Long): Long {
+    val total = totalBytes.coerceAtLeast(0L)
+    val additional = additionalBytes.coerceAtLeast(0L)
+    return if (additional > Long.MAX_VALUE - total) Long.MAX_VALUE else total + additional
+  }
+
   /** Returns the size of regular files below an app-managed environment directory. */
   fun directorySizeBytes(root: File): Long {
     if (!root.exists() || !root.isDirectory) return 0L
     var totalBytes = 0L
     root.walkTopDown().filter { it.isFile }.forEach { file ->
       val fileBytes = file.length().coerceAtLeast(0L)
-      totalBytes =
-        if (fileBytes > Long.MAX_VALUE - totalBytes) Long.MAX_VALUE
-        else totalBytes + fileBytes
+      totalBytes = saturatingAddBytes(totalBytes, fileBytes)
     }
     return totalBytes
   }
