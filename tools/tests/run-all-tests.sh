@@ -37,5 +37,6 @@ run_step "Read-only File Line Counter" sh tools/tests/test-file-line-count.sh
 run_step "Read-only Empty File Report" sh tools/tests/test-empty-file-report.sh
 run_step "Read-only Hidden Entry Report" sh tools/tests/test-hidden-entry-report.sh
 run_step "Read-only Symbolic Link Entry Report" sh tools/tests/test-symlink-entry-report.sh
+run_step "Read-only File Modification-Time Report" sh tools/tests/test-file-mtime-report.sh
 
 printf '\n%s\n' "PASS: all standalone Tools System test groups completed."
