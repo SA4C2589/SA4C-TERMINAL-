@@ -63,7 +63,8 @@ Only states actually observable through the relevant supported API may be shown.
 
 ## Current implementation status
 
-- Standard mode: represented in Permission Center.
+- Standard mode: represented in Permission Center and remains the default context.
+- Shizuku status: Permission Center now subscribes to the runtime adapter while the screen is composed and displays live Binder/authorization state separately from service identity. It does not request permission automatically or enable remote command execution.
 - Root: existing UID 0 probe is present; physical device behavior is not certified by this document.
 - ADB: not integrated; current UI correctly reports that no authorized ADB transport has been integrated.
 - Shizuku: API and provider dependencies are pinned to `13.1.5`, and the documented `ShizukuProvider` manifest entry is declared. A pure Kotlin state policy now distinguishes unavailable service, authorization required, authorized-but-not-connected, connected, disconnected, unsupported, and error states. A separate pure identity classifier distinguishes UID 0 (root), UID 2000 (ADB shell), other UIDs, and unknown; this is identity metadata only and does not grant or infer capabilities. `ShizukuRuntimeAdapter` now observes the documented Binder-received/dead callbacks, checks live Binder availability and API support, reads authorization only while the Binder is alive, handles permission-result callbacks, and exposes a status snapshot. Permission requests are explicit calls intended for a user-triggered UI action; the adapter does not request permission during startup. Binder death clears the live connection state and the existing pure policy reports disconnection after a prior connection. The adapter exposes identity metadata only and performs no remote command or privileged operation. Android compilation/CI and physical-device lifecycle validation are tracked separately.
