@@ -26,4 +26,19 @@ class ShizukuSnapshotObserverTest {
 
     assertFalse(delivered)
   }
+
+  @Test
+  fun fatalObserverErrorIsNotSwallowed() {
+    val snapshot = ShizukuRuntimeSnapshot(state = ShizukuConnectionState.AUTHORIZED)
+    val fatal = AssertionError("fatal observer error")
+    var propagated = false
+
+    try {
+      notifyShizukuSnapshotObserver(snapshot) { throw fatal }
+    } catch (error: AssertionError) {
+      propagated = error === fatal
+    }
+
+    assertTrue(propagated)
+  }
 }
