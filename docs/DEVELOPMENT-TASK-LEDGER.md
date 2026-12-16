@@ -61,11 +61,11 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | D11-T36 | Extend terminal ANSI SGR support to xterm 256-color indexed foreground/background and 24-bit truecolor foreground/background; add regression tests for color cube, grayscale ramp, and truecolor channels. | `70276ae5ccbb6c53a4f119adf0c53183581cc54d`, `b1f09ec30995121de3aedba8cf030c2429b13bc9` | Android JVM CI run `49724545417` completed successfully; indexed colors, grayscale ramp, and truecolor tests passed. |
 
-## In progress (not counted toward the milestone yet)
+## Completed in this development cycle
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| D11-T37 | Add ANSI SGR strike-through styling (code 9) and selective reset (code 29), preserving underline when strike-through is removed; add parser regression coverage for combined decorations and reset behavior. | `adfa83c5105947d75a3dead20c07cd2a2e310696`, `d7da44e60a91af013bfbb33dbac031bd6327a437` | Implementation and regression test pushed. Android JVM CI run `49726165063` is in progress; not counted complete until green.
+| D11-T37 | Add ANSI SGR strike-through styling (code 9) and selective reset (code 29), preserving underline when strike-through is removed; add parser regression coverage for combined decorations and reset behavior. | `adfa83c5105947d75a3dead20c07cd2a2e310696`, `d7da44e60a91af013bfbb33dbac031bd6327a437`, `2a0b7cc54bdb7e93f4818808cbc31992c7492b62`, `fe836a77ae15694e3df06e488d5f50d15514ecc9` | Complete. Android JVM CI run `49727114712` succeeded; all workflow steps including unit tests completed successfully. Initial CI failures were corrected before this green run.
 
 ## Deferred for later device validation
 
@@ -86,10 +86,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 35
+- Completed task rows credited toward the milestone: 36
 - Target: 120
-- Remaining completed tasks: 85
+- Remaining completed tasks: 84
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
