@@ -95,7 +95,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T55 | Make Shizuku listener startup transactional: if registration fails partway through, roll back all listeners; attempt each listener removal independently so one cleanup failure cannot block the others. | `87bab5dd67eb164653057fb0a41d85c4f90373e0` | Complete. Android source compilation and all JVM unit tests passed in CI run `49822401884` (run #73); physical Shizuku Binder lifecycle validation remains outstanding. |
 | D11-T56 | Isolate Shizuku snapshot observer exceptions so a failing UI/status callback cannot escape through Binder lifecycle callbacks; add JVM coverage for successful delivery and contained observer failure. | `1fef423b8c6613a79a031d5a840920098f05c5af`, `e3ef25390aecf16e1e5b5c74e3ef3c5b597851cb` | Complete. Android source compilation and all JVM unit tests passed in CI run `49823631696` (run #75); physical Shizuku Binder lifecycle validation remains outstanding. |
 | D11-T57 | Restrict Shizuku snapshot observer isolation to recoverable runtime exceptions so fatal JVM errors are not silently swallowed; add regression coverage for fatal-error propagation. | `285f8d6fe09af19e22d77bf72b5f542755639867`, `300351cbdf0f7b78165e02d7e13383e18c9000f8` | Complete. Android source compilation and all JVM unit tests passed in CI run `49824416290` (run #77); fatal-error propagation regression coverage passed. Physical Shizuku Binder lifecycle validation remains outstanding. |
-| D11-T58 | Isolate recoverable Shizuku listener-removal failures so each cleanup is attempted independently while fatal JVM errors remain visible; add JVM regression tests for continuation and fatal-error propagation. | `bf99f2e799737399ba46e90196848216e464d526`, `571a0903beb706d7ed8568adc810aeea6c8027ba` | In progress; source and regression tests committed; Android JVM CI result pending. |
+| D11-T58 | Isolate recoverable Shizuku listener-removal failures so each cleanup is attempted independently while fatal JVM errors remain visible; add JVM regression tests for continuation and fatal-error propagation. | `bf99f2e799737399ba46e90196848216e464d526`, `571a0903beb706d7ed8568adc810aeea6c8027ba` | Complete. Android source compilation and all JVM unit tests passed in CI run `49825182726` (run #79); cleanup continuation and fatal-error propagation tests passed. Physical Shizuku Binder lifecycle validation remains outstanding. |
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Complete. Included in the successful Android JVM CI run `49733401572`; source compilation and all unit tests passed on the branch containing this change. Physical keyboard/IME layout behavior remains unverified on-device. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
 | D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Complete. Android JVM CI run `49733401572` succeeded; source compilation and all unit tests passed after correcting the JUnit test-class brace. |
@@ -119,10 +119,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 57
+- Completed task rows credited toward the milestone: 58
 - Target: 120
-- Remaining completed tasks: 63
+- Remaining completed tasks: 62
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
