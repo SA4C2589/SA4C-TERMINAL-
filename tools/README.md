@@ -41,6 +41,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only Permission Auditor](files/PERMISSION-AUDIT.md): reports permission modes and group/world-writable flags without changing permissions.
 - [Read-only SHA-256 File Hasher](files/FILE-HASH.md): computes a streaming digest for one regular file without modifying it; rejects symlinks.
 - [Read-only File Line Counter](files/FILE-LINE-COUNT.md): counts bytes and logical lines in one regular file without printing contents; rejects symlinks.
+- [Read-only Empty File Report](files/EMPTY-FILE-REPORT.md): lists zero-byte regular files in one directory using metadata only, with bounded non-recursive scanning.
 
 ## Registry and integration
 
@@ -64,6 +65,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Permission auditor tests: sh tools/tests/test-permission-audit.sh
 - SHA-256 file hasher tests: sh tools/tests/test-file-hash.sh
 - File line counter tests: sh tools/tests/test-file-line-count.sh
+- Empty file report tests: sh tools/tests/test-empty-file-report.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
@@ -99,7 +101,8 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - JSON Checker and Formatter: input is read with a hard 10 MiB bound (including stdin); source files are never modified.
 - File Inspector, Directory Listing, File Name Search, File Extension Analyzer, File Size Analyzer, Permission Auditor, SHA-256 File Hasher, and File Line Counter: standalone tools with bounded output/scanning where documented, no recursion, and read-only behavior. Directory Listing now caps scans at 5,000 entries as well as output at 500 entries.
 - Android Tool Manager and Asset Installer: isolated code and Robolectric tests passed in GitHub Actions run 49542240046. The host must provide a version-check callback for version-constrained dependencies; otherwise those dependencies fail closed. The terminal dispatcher is not wired to the adapter, timeout-safe execution is still a host responsibility, and no tool is marked integrated.
-- File Line Counter: new tool and test group are registered; its tests passed in the Python 3.8/3.12/3.13 CI matrix.
+- File Line Counter: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
+- Empty File Report: newly added; its CI status is pending.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
