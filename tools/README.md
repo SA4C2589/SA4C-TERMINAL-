@@ -45,6 +45,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only Hidden Entry Report](files/HIDDEN-ENTRY-REPORT.md): lists hidden regular files and directories using metadata only, with bounded non-recursive scanning; standalone CI passed on Python 3.8, 3.12, and 3.13 (run #92).
 - [Read-only Symbolic Link Entry Report](files/SYMLINK-ENTRY-REPORT.md): lists symbolic-link entry names without resolving targets; bounded, non-recursive and read-only.
 - [Read-only File Modification-Time Report](files/FILE-MTIME-REPORT.md): lists regular files newest-first using UTC modification timestamps; metadata-only, bounded and non-recursive.
+- [Read-only Directory Entry Counter](files/DIR-ENTRY-COUNT.md): counts immediate regular files, directories, symbolic links, and other entries using no-follow metadata; bounded and non-recursive.
 
 ## Registry and integration
 
@@ -72,6 +73,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - Hidden entry report tests: sh tools/tests/test-hidden-entry-report.sh
 - Symbolic link entry report tests: sh tools/tests/test-symlink-entry-report.sh
 - File modification-time report tests: sh tools/tests/test-file-mtime-report.sh
+- Directory entry counter tests: sh tools/tests/test-dir-entry-count.sh
 
 The registry is metadata, not an authorization grant. The initial Android Tool Manager now validates registry metadata, dependencies, canonical paths, permission gates, and bounded output before delegating to an injected host runner. Android assets are packaged from tools/ and ToolAssetInstaller copies only declared entrypoints. The existing terminal dispatcher is not yet wired to the adapter; timeout enforcement remains the host runner's responsibility.
 
