@@ -64,6 +64,10 @@ internal class ShizukuRuntimeAdapter(
         { Shizuku.removeRequestPermissionResultListener(permissionResultListener) },
       ),
     )
+
+    // Publish the cleared pending state so observers cannot retain a stale
+    // "waiting for authorization" UI after the adapter stops.
+    publish(snapshotAfterShizukuRuntimeStop(latestSnapshot))
   }
 
   /**
@@ -218,6 +222,13 @@ internal fun notifyShizukuSnapshotObserver(
 } catch (_: RuntimeException) {
   false
 }
+
+
+
+/** Clears transient permission-request state when the runtime adapter stops. */
+internal fun snapshotAfterShizukuRuntimeStop(
+  snapshot: ShizukuRuntimeSnapshot,
+): ShizukuRuntimeSnapshot = snapshot.copy(permissionRequestPending = false)
 
 internal data class ShizukuRuntimeSnapshot(
   val state: ShizukuConnectionState = ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
