@@ -80,6 +80,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Source compiles in Android CI, but the full test task is blocked by Robolectric Maven artifact retrieval failures (`MavenArtifactFetcher` / HTTP file-not-found) in four Robolectric test classes; a failed-job retry reproduced the infrastructure failure. Not credited until a green validation run. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
+| D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89` | Pending CI run `49732233261`; implementation and two focused reset tests are committed and read back from `second-edition`. Not credited until CI succeeds. |
 
 ## Deferred for later device validation
 
@@ -104,6 +105,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 82
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 2
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
