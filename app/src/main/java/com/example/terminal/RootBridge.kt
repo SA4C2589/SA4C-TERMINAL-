@@ -111,9 +111,17 @@ object RootBridge {
   fun isDeviceRooted(): Boolean = probeRootAccess().status == RootAccessStatus.ROOT_CONFIRMED
 
   fun runRootCommand(command: String, workDir: File): Pair<Boolean, List<Pair<String, TerminalLineKind>>> {
+    val authorization = probeRootAccess()
+    if (!RootCommandAuthorizationPolicy.isAuthorized(authorization)) {
+      return false to listOf(
+        ("Root command blocked: fresh superuser authorization was not confirmed (" +
+          authorization.status + ").") to TerminalLineKind.WARNING
+      )
+    }
+
     val suBin = findSuBinary()
       ?: return false to listOf(
-        "Root binary (su) not detected — running in Standard Unrooted Mode." to TerminalLineKind.WARNING
+        "Root binary (su) is no longer available — command was not executed." to TerminalLineKind.WARNING
       )
     return try {
       val pb = ProcessBuilder(suBin, "-c", command)
