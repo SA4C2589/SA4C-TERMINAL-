@@ -42,7 +42,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only SHA-256 File Hasher](files/FILE-HASH.md): computes a streaming digest for one regular file without modifying it; rejects symlinks.
 - [Read-only File Line Counter](files/FILE-LINE-COUNT.md): counts bytes and logical lines in one regular file without printing contents; rejects symlinks.
 - [Read-only Empty File Report](files/EMPTY-FILE-REPORT.md): lists zero-byte regular files in one directory using metadata only, with bounded non-recursive scanning.
-- [Read-only Hidden Entry Report](files/HIDDEN-ENTRY-REPORT.md): lists hidden regular files and directories using metadata only, with bounded non-recursive scanning.
+- [Read-only Hidden Entry Report](files/HIDDEN-ENTRY-REPORT.md): lists hidden regular files and directories using metadata only, with bounded non-recursive scanning; standalone CI passed on Python 3.8, 3.12, and 3.13 (run #92).
 
 ## Registry and integration
 
