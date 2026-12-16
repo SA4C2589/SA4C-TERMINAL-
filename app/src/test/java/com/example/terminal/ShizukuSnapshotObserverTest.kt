@@ -61,6 +61,26 @@ class ShizukuSnapshotObserverTest {
 
 
   @Test
+  fun runtimeErrorClearsPendingFlagAndPreservesErrorStatus() {
+    val snapshot = ShizukuRuntimeSnapshot(
+      state = ShizukuConnectionState.ERROR,
+      serviceAvailable = true,
+      permissionGranted = false,
+      binderAlive = true,
+      permissionRequestPending = true,
+      identity = ShizukuServiceIdentity.UNKNOWN,
+    )
+
+    val errored = snapshotAfterShizukuRuntimeError(snapshot)
+
+    assertFalse(errored.permissionRequestPending)
+    assertTrue(errored.state == ShizukuConnectionState.ERROR)
+    assertTrue(errored.serviceAvailable)
+    assertTrue(errored.binderAlive)
+    assertTrue(errored.identity == snapshot.identity)
+  }
+
+  @Test
   fun stoppingRuntimeClearsPendingFlagAndPreservesObservedStatus() {
     val snapshot = ShizukuRuntimeSnapshot(
       state = ShizukuConnectionState.AUTHORIZED,
