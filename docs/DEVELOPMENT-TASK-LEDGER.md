@@ -74,6 +74,13 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T37 | Add ANSI SGR strike-through styling (code 9) and selective reset (code 29), preserving underline when strike-through is removed; add parser regression coverage for combined decorations and reset behavior. | `adfa83c5105947d75a3dead20c07cd2a2e310696`, `d7da44e60a91af013bfbb33dbac031bd6327a437`, `2a0b7cc54bdb7e93f4818808cbc31992c7492b62`, `fe836a77ae15694e3df06e488d5f50d15514ecc9` | Complete. Android JVM CI run `49727114712` succeeded; all workflow steps including unit tests completed successfully. Initial CI failures were corrected before this green run.
 
+## Pending validation / in progress
+
+| Task ID | Description | Commit SHA(s) | Status |
+|---|---|---|---|
+| D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Source compiles in Android CI, but the full test task is blocked by Robolectric Maven artifact retrieval failures (`MavenArtifactFetcher` / HTTP file-not-found) in four Robolectric test classes; a failed-job retry reproduced the infrastructure failure. Not credited until a green validation run. |
+| D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Android JVM CI run `49731122039` is still in progress; not credited until it completes successfully. |
+
 ## Deferred for later device validation
 
 | Task ID | Description | Commit SHA(s) | Status |
@@ -97,6 +104,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 83
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 2
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
