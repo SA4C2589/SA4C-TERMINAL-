@@ -68,4 +68,30 @@ class ShizukuPermissionRequestPolicyTest {
       ),
     )
   }
+
+  @Test
+  fun grantedPermissionTakesPrecedenceOverStaleRationaleFlag() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = true,
+        shouldShowRationale = true,
+      ),
+    )
+  }
+
+  @Test
+  fun unsupportedServiceTakesPrecedenceOverGrantedPermission() {
+    assertEquals(
+      ShizukuPermissionRequestDecision.UNSUPPORTED,
+      ShizukuPermissionRequestPolicy.decide(
+        serviceAvailable = true,
+        supported = false,
+        permissionGranted = true,
+        shouldShowRationale = true,
+      ),
+    )
+  }
 }
