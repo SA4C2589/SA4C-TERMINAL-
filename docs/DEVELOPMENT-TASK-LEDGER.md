@@ -59,11 +59,13 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | D11-T35 | Extend ANSI SGR parser regression coverage for bright foreground/background palette entries and independent foreground/background color resets. | `b0e4b31fbbbb92d3f8662b89c6e204154cd1f168` | Parser and tests compiled; 59 JVM tests completed, with this parser test class passing. Four unrelated Robolectric-dependent test classes failed during Maven artifact retrieval (network I/O), so the overall workflow was not green. |
 
+| D11-T36 | Extend terminal ANSI SGR support to xterm 256-color indexed foreground/background and 24-bit truecolor foreground/background; add regression tests for color cube, grayscale ramp, and truecolor channels. | `70276ae5ccbb6c53a4f119adf0c53183581cc54d`, `b1f09ec30995121de3aedba8cf030c2429b13bc9` | Android JVM CI run `49724545417` completed successfully; indexed colors, grayscale ramp, and truecolor tests passed. |
+
 ## In progress (not counted toward the milestone yet)
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| D11-T36 | Extend terminal ANSI SGR support to xterm 256-color indexed foreground/background and 24-bit truecolor foreground/background; add regression tests for color cube, grayscale ramp, and truecolor channels. | `70276ae5ccbb6c53a4f119adf0c53183581cc54d`, `b1f09ec30995121de3aedba8cf030c2429b13bc9` | Implementation and tests pushed. CI run `49724528911` was cancelled by a newer push; replacement run `49724545417` is in progress. Not counted complete until a green test result is confirmed. |
+| D11-T37 | Add ANSI SGR strike-through styling (code 9) and selective reset (code 29), preserving underline when strike-through is removed; add parser regression coverage for combined decorations and reset behavior. | `adfa83c5105947d75a3dead20c07cd2a2e310696`, `d7da44e60a91af013bfbb33dbac031bd6327a437` | Implementation and regression test pushed. Android JVM CI run `49726165063` is in progress; not counted complete until green.
 
 ## Deferred for later device validation
 
@@ -84,9 +86,9 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 34
+- Completed task rows credited toward the milestone: 35
 - Target: 120
-- Remaining completed tasks: 86
+- Remaining completed tasks: 85
 - Historical task audit: pending
 - In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
