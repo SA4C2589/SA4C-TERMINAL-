@@ -90,4 +90,28 @@ class ShizukuConnectionStatePolicyTest {
       ),
     )
   }
+  @Test
+  fun liveBinderWithoutPermissionDoesNotClaimConnected() {
+    assertEquals(
+      ShizukuConnectionState.AUTHORIZATION_REQUIRED,
+      ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = true,
+        permissionGranted = false,
+        binderAlive = true,
+      ),
+    )
+  }
+
+  @Test
+  fun permissionAndBinderFlagsCannotOverrideUnavailableService() {
+    assertEquals(
+      ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
+      ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = false,
+        permissionGranted = true,
+        binderAlive = true,
+      ),
+    )
+  }
+
 }
