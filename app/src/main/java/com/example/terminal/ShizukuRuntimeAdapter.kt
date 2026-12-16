@@ -48,9 +48,13 @@ internal class ShizukuRuntimeAdapter(
   fun stop() {
     if (!started) return
     started = false
-    Shizuku.removeBinderReceivedListener(binderReceivedListener)
-    Shizuku.removeBinderDeadListener(binderDeadListener)
-    Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+    try {
+      Shizuku.removeBinderReceivedListener(binderReceivedListener)
+      Shizuku.removeBinderDeadListener(binderDeadListener)
+      Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+    } catch (_: RuntimeException) {
+      // Listener cleanup must not crash the host screen during service teardown.
+    }
   }
 
   /**
