@@ -66,7 +66,7 @@ internal class ShizukuRuntimeAdapter(
    * Returns false when unavailable, unsupported, already granted, or when
    * the UI should first show the permission rationale.
    */
-  fun requestPermission(): Boolean {
+  fun requestPermission(rationaleExplained: Boolean = false): Boolean {
     if (!started) return false
 
     return try {
@@ -82,6 +82,7 @@ internal class ShizukuRuntimeAdapter(
           supported = supported,
           permissionGranted = permissionGranted,
           shouldShowRationale = shouldShowRationale,
+          rationaleExplained = rationaleExplained,
         )
       ) {
         ShizukuPermissionRequestDecision.REQUEST_ALLOWED -> {
