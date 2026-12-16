@@ -41,7 +41,7 @@ class OneShotShellProcessRunnerTest {
   @Test
   fun drainsLargeOutputAndCapsCapturedBytes() {
     val result = OneShotShellProcessRunner.run(
-      command = listOf(shell, "-c", "i=0; while [ \"$i\" -lt 20000 ]; do printf '0123456789'; i=$((i+1)); done"),
+      command = listOf(shell, "-c", "i=0; while [ \"\$i\" -lt 20000 ]; do printf '0123456789'; i=$((i+1)); done"),
       workDir = File("."),
       environment = emptyMap(),
       timeoutMillis = 5_000L,
