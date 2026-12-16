@@ -1,0 +1,16 @@
+#: Core developer basics (git, ssh, editor, search)
+sa-editor
+git
+openssh
+curl
+wget
+nano
+neovim
+tmux
+ripgrep
+fd
+fzf
+jq
+htop
+tree
+make

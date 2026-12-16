@@ -1,0 +1,8 @@
+#: Android build tools (JDK, Gradle, Kotlin, adb)
+@base
+openjdk-17
+gradle
+kotlin
+aapt
+apksigner
+android-tools

@@ -1,0 +1,4 @@
+#: Tools for the sa ask AI helper and scripting
+@base
+python
+python-pip

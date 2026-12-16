@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SA4C — package source</title>
+<style>
+:root{--bg:#0b0f14;--fg:#e6edf3;--mut:#8b98a5;--ac:#3ddc97;--card:#121923;--bd:#1f2a37}
+@media (prefers-color-scheme: light){:root{--bg:#f6f8fa;--fg:#14202b;--mut:#5b6b7a;--ac:#0a8f5b;--card:#fff;--bd:#d8dee4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif;padding:env(safe-area-inset-top) 16px 40px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:1.9rem;margin:32px 0 4px} h1 span{color:var(--ac)}
+p.lead{color:var(--mut);margin-top:0}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin:16px 0}
+h2{font-size:1.05rem;margin:0 0 8px;color:var(--ac)}
+pre{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:12px;overflow-x:auto;font-size:.88rem;margin:8px 0}
+code{font-family:ui-monospace,Menlo,monospace}
+table{width:100%;border-collapse:collapse;font-size:.9rem} td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);word-break:break-all}
+</style>
+</head>
+<body><main>
+<h1><span>SA4C</span> package source</h1>
+<p class="lead">Signed apt repository and bootstrap distribution for the SA4C terminal.</p>
+
+<section><h2>Use the <code>sa</code> package manager</h2>
+<pre><code>sa doctor            # health check
+sa profile list      # python, web, rust, android, ai, net, full
+sa install git       # preview plan, auto-snapshot
+sa rollback          # undo the last change
+sa mirrors fastest   # pick the fastest mirror</code></pre></section>
+
+<section><h2>Repository</h2>
+<pre><code id="repo">deb &lt;this-site&gt;/repo stable main</code></pre>
+<p>Signing key: <a href="sa4c.gpg" style="color:var(--ac)">sa4c.gpg</a></p></section>
+
+<section><h2>Bootstrap archives</h2>
+<table id="boot"><tr><td>loading…</td></tr></table>
+<p style="color:var(--mut);font-size:.85rem">The app verifies each file's SHA-256 against a manifest signed with ECDSA P-256 before extracting.</p></section>
+
+<script>
+document.getElementById('repo').textContent = 'deb ' + location.origin + '/repo stable main';
+fetch('bootstrap/manifest.json').then(r=>r.json()).then(m=>{
+  const t=document.getElementById('boot'); t.innerHTML='<tr><th>file</th><th>size</th><th>sha256</th></tr>';
+  m.files.forEach(f=>{const r=t.insertRow();
+    const a=document.createElement('a');a.href='bootstrap/'+f.name;a.textContent=f.name;a.style.color='var(--ac)';
+    r.insertCell().appendChild(a);r.insertCell().textContent=(f.size/1048576).toFixed(1)+' MB';
+    const c=r.insertCell();c.textContent=f.sha256;c.style.fontSize='.72rem';});
+}).catch(()=>{document.getElementById('boot').innerHTML='<tr><td>No bootstrap published yet.</td></tr>'});
+</script>
+</main></body></html>

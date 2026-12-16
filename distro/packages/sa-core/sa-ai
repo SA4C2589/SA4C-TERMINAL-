@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# sa-ai — terminal assistant. It SUGGESTS commands; it never runs them.
+set -o pipefail
+PREFIX="${PREFIX:-@PREFIX@}"
+CONF="${XDG_CONFIG_HOME:-${HOME:-/}/.config}/sa/ai.conf"
+die() { echo "sa ask: $*" >&2; exit 1; }
+
+if [[ ${1:-} == --setup ]]; then
+  mkdir -p "$(dirname "$CONF")"
+  [[ -e $CONF ]] && die "$CONF already exists"
+  cat > "$CONF" <<CFG
+# Any OpenAI-compatible chat-completions endpoint works.
+SA_AI_ENDPOINT="https://YOUR-PROVIDER/v1/chat/completions"
+SA_AI_MODEL="YOUR-MODEL-NAME"
+SA_AI_KEY_FILE="\$HOME/.config/sa/ai.key"
+CFG
+  chmod 600 "$CONF"; echo "created $CONF — edit it, then put your API key in ~/.config/sa/ai.key (chmod 600)"; exit 0
+fi
+
+[[ -f $CONF ]] && . "$CONF"
+[[ -n ${SA_AI_ENDPOINT:-} && -n ${SA_AI_MODEL:-} ]] || die "not configured. Run: sa ask --setup"
+key="${SA_AI_KEY:-}"
+[[ -z $key && -n ${SA_AI_KEY_FILE:-} && -r $SA_AI_KEY_FILE ]] && key="$(<"$SA_AI_KEY_FILE")"
+[[ -n $key ]] || die "no API key (set SA_AI_KEY or SA_AI_KEY_FILE)"
+command -v jq >/dev/null || die "jq is required (sa install jq)"
+(($#)) || die 'usage: sa ask "question"   (you can also pipe command output in)'
+
+ctx=""; [[ -t 0 ]] || ctx="$(head -c 8000)"
+system="You are the SA4C terminal assistant on an Android terminal (Termux-like, prefix $PREFIX, arch $(uname -m), package manager 'sa'). Answer briefly. Suggest exact shell commands in code blocks. Prefer 'sa install'. Warn before anything destructive."
+user="$*"; [[ -n $ctx ]] && user="$user"$'\n\n--- terminal output ---\n'"$ctx"
+
+payload="$(jq -n --arg m "$SA_AI_MODEL" --arg s "$system" --arg u "$user" \
+  '{model:$m,messages:[{role:"system",content:$s},{role:"user",content:$u}]}')"
+resp="$(curl -sS --max-time 90 -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+  -d "$payload" "$SA_AI_ENDPOINT")" || die "request failed"
+jq -r '.choices[0].message.content // .error.message // "no response"' <<<"$resp"
