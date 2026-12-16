@@ -104,7 +104,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 
 ## Verified status
 
-- Standalone Tools System suite: all 18 test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#113](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724189317). The run validates the standalone tools suite; it is not an Android/PRoot device test.
+- Standalone Tools System suite: all 20 test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#49726721254](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49726721254). The run validates the standalone tools suite; it is not an Android/PRoot device test.
 - Registry: 16 positive/negative contract tests pass in the completed CI matrix. Android registry parsing has been tightened to enforce non-empty registries, strict string fields, semantic versions, category and entrypoint placement, unique entrypoints, compatible execution contracts, dependency declarations, permission elevation policy, and known lifecycle states. Android Tool Manager JVM tests passed in GitHub Actions run [49583513845](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49583513845).
 - Go runner: wrapper tests use a mock go executable; they do not compile a real Go program. Module proxy, checksum database, and toolchain auto-downloads are disabled during go run. The launched program is not sandboxed and may use the current user's permissions.
 - Environment Report: smoke tests now also verify that the current directory path is not disclosed.
@@ -115,7 +115,9 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - Empty File Report: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Hidden Entry Report: tool and test group passed in CI run [#92](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723866812), Python 3.8/3.12/3.13.
 - Symbolic Link Entry Report: all 17 standalone test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#100](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724189317).
-- File Modification-Time Report: all 18 standalone test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#113](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724928762).
+- File Modification-Time Report: standalone test coverage passed on Python 3.8, 3.12, and 3.13.
+- Directory Entry Counter: included in the 20-group standalone suite; all three Python matrix jobs passed.
+- Text Encoding Probe: included in the 20-group standalone suite; all three Python matrix jobs passed. It checks only a 64 KiB prefix and does not claim definitive encoding detection.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
