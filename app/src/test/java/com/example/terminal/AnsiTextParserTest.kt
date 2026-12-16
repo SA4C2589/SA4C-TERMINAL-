@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import com.example.ui.theme.AmberRoot
 import com.example.ui.theme.KaliCrimson
 import com.example.ui.theme.WindowsAzure
 import org.junit.Assert.assertEquals
@@ -76,6 +77,22 @@ class AnsiTextParserTest {
       "100%",
       AnsiTextParser.normalizeVt100("10%\r50%\r100%"),
     )
+  }
+
+
+  @Test
+  fun `supports bright foreground and background palette entries and color resets`() {
+    val parsed = AnsiTextParser.parse(
+      "\u001B[90;103mA\u001B[39;49mB",
+      Color.White,
+    )
+    val spans = parsed.spanStyles
+
+    assertEquals(2, spans.size)
+    assertEquals(Color(0xFF475569), spans[0].item.color)
+    assertEquals(AmberRoot, spans[0].item.background)
+    assertEquals(Color.White, spans[1].item.color)
+    assertEquals(Color.Unspecified, spans[1].item.background)
   }
 
 }
