@@ -188,6 +188,39 @@ class LinuxEnvironmentBackupTest {
   }
 
   @Test
+  fun `does not advertise recovery for a preserved copy with a symlinked marker`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val preserved = File(installer.rootfsDir(Distro.DEBIAN).parentFile, "debian.pre-restore-backup")
+      preserved.mkdirs()
+      val outsideMarker = File(temp, "outside-marker").apply { writeText("default\\n") }
+      Files.createSymbolicLink(File(preserved, ".sa4c-installed").toPath(), outsideMarker.toPath())
+
+      assertFalse(backup.hasPreviousBackup(Distro.DEBIAN))
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun `does not advertise recovery for a preserved path redirected outside app data`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val outside = File(temp, "outside-preserved").apply { mkdirs() }
+      File(outside, ".sa4c-installed").writeText("default\\n")
+      val preserved = File(installer.rootfsDir(Distro.DEBIAN).parentFile, "debian.pre-restore-backup")
+      Files.createSymbolicLink(preserved.toPath(), outside.toPath())
+
+      assertFalse(backup.hasPreviousBackup(Distro.DEBIAN))
+      assertTrue(File(outside, ".sa4c-installed").isFile)
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
   fun `rollback rejects a preserved environment redirected outside app data`() {
     val (temp, installer, backup) = fixture()
     try {
