@@ -47,13 +47,13 @@ def count_file(path):
                 if not chunk:
                     break
                 total_bytes += len(chunk)
-                newline_count += chunk.count(b"\\n")
+                newline_count += chunk.count(bytes([10]))
                 last_byte = chunk[-1:]
 
             after = os.fstat(fd)
             if not same_snapshot(opened, after):
                 raise ValueError("file changed while it was being read")
-            lines = newline_count + (1 if total_bytes and last_byte != b"\\n" else 0)
+            lines = newline_count + (1 if total_bytes and last_byte != bytes([10]) else 0)
             return total_bytes, lines
         finally:
             os.close(fd)
