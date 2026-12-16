@@ -43,6 +43,7 @@ This directory is the independent home for reusable tools and the versioned inte
 - [Read-only File Line Counter](files/FILE-LINE-COUNT.md): counts bytes and logical lines in one regular file without printing contents; rejects symlinks.
 - [Read-only Empty File Report](files/EMPTY-FILE-REPORT.md): lists zero-byte regular files in one directory using metadata only, with bounded non-recursive scanning.
 - [Read-only Hidden Entry Report](files/HIDDEN-ENTRY-REPORT.md): lists hidden regular files and directories using metadata only, with bounded non-recursive scanning; standalone CI passed on Python 3.8, 3.12, and 3.13 (run #92).
+- [Read-only Symbolic Link Entry Report](files/SYMLINK-ENTRY-REPORT.md): lists symbolic-link entry names without resolving targets; bounded, non-recursive and read-only.
 
 ## Registry and integration
 
@@ -107,7 +108,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - File Line Counter: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Empty File Report: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Hidden Entry Report: tool and test group passed in CI run [#92](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723866812), Python 3.8/3.12/3.13.
-- Symbolic Link Entry Report: newly added; awaiting the 17-group CI matrix.
+- Symbolic Link Entry Report: all 17 standalone test groups passed on Python 3.8, 3.12, and 3.13 in GitHub Actions run [#100](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49724189317).
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
