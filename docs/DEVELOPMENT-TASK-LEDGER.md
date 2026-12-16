@@ -101,7 +101,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T61 | Ensure a Shizuku runtime error is not masked as a normal disconnect when the service is unavailable and a previous connection is recorded; add a JVM regression test for error-state precedence. | `cb27dce81ba5f363bdd6fc9995c49fc615e912c5` | Complete. Android source compilation and all JVM unit tests passed in CI run `49828457351` (run #83); runtime-error precedence regression passed. Physical Shizuku lifecycle validation remains outstanding. |
 | D11-T62 | Add a regression case ensuring Shizuku runtime errors take precedence over authorization-required and stale-connection observations, so an API failure is not presented as an ordinary permission prompt. | `28dda917644a596942aad55d44fda70b5b7c0d7f` | Complete. Android source compilation and all JVM unit tests passed in CI run `49829309460` (run #84). Physical Shizuku lifecycle validation remains outstanding. |
 | D11-T63 | Harden the Shizuku permission-request decision against contradictory observations: a granted permission must suppress stale rationale prompts, while unsupported service state must block requests even if permission flags appear granted. | `a9567b30c702636b705f0e04048e030f82992ae5` | Complete. Android source compilation and all JVM unit tests passed in CI run `49830079048` (run #85). Physical Shizuku lifecycle validation remains outstanding. |
-| D11-T64 | Add device-independent JVM coverage for RootAccessEvaluator result classification, including missing `su`, timeout, confirmed UID 0, non-root UID, authorization denial, malformed success output, and missing exit status. Tests must exercise only the pure classifier and never invoke `su` or change device state. | `bdf49825f2a0893cd9913000ca137244a97165fc` | In progress; seven pure-policy regression tests committed; Android JVM CI pending. |
+| D11-T64 | Add device-independent JVM coverage for RootAccessEvaluator result classification, including missing `su`, timeout, confirmed UID 0, non-root UID, authorization denial, malformed success output, and missing exit status. Tests must exercise only the pure classifier and never invoke `su` or change device state. | `bdf49825f2a0893cd9913000ca137244a97165fc` | Complete. Android source compilation and all JVM unit tests passed in CI run `49830747776` (run #86). Tests exercise only the pure classifier; physical device/root authorization validation remains outstanding. |
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Complete. Included in the successful Android JVM CI run `49733401572`; source compilation and all unit tests passed on the branch containing this change. Physical keyboard/IME layout behavior remains unverified on-device. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
 | D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Complete. Android JVM CI run `49733401572` succeeded; source compilation and all unit tests passed after correcting the JUnit test-class brace. |
@@ -125,10 +125,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 63
+- Completed task rows credited toward the milestone: 64
 - Target: 120
-- Remaining completed tasks: 57
+- Remaining completed tasks: 56
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
