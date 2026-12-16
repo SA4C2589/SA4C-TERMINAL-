@@ -95,4 +95,29 @@ class AnsiTextParserTest {
     assertEquals(Color.Unspecified, spans[1].item.background)
   }
 
+
+  @Test
+  fun `supports xterm 256 color foreground and background`() {
+    val parsed = AnsiTextParser.parse("\u001B[38;5;196;48;5;21mX", Color.White)
+    val span = parsed.spanStyles.single()
+
+    assertEquals(Color(255, 0, 0), span.item.color)
+    assertEquals(Color(0, 0, 255), span.item.background)
+  }
+
+  @Test
+  fun `supports truecolor foreground and background`() {
+    val parsed = AnsiTextParser.parse("\u001B[38;2;12;34;56;48;2;78;90;123mX", Color.White)
+    val span = parsed.spanStyles.single()
+
+    assertEquals(Color(12, 34, 56), span.item.color)
+    assertEquals(Color(78, 90, 123), span.item.background)
+  }
+
+  @Test
+  fun `supports xterm grayscale ramp`() {
+    val parsed = AnsiTextParser.parse("\u001B[38;5;244mX", Color.White)
+    assertEquals(Color(8 + (244 - 232) * 10, 8 + (244 - 232) * 10, 8 + (244 - 232) * 10), parsed.spanStyles.single().item.color)
+  }
+
 }
