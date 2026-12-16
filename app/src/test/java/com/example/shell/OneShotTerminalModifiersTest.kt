@@ -20,7 +20,6 @@ class OneShotTerminalModifiersTest {
     assertEquals(false to true, modifiers.take())
     assertEquals(false to false, modifiers.take())
   }
-}
 
   @Test
   fun `clearing session state resets both modifier toggles`() {
@@ -45,3 +44,4 @@ class OneShotTerminalModifiersTest {
     assertEquals(false, state.ctrlOn)
     assertEquals(true, state.altOn)
   }
+}
