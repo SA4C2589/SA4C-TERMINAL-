@@ -114,4 +114,17 @@ class ShizukuConnectionStatePolicyTest {
     )
   }
 
+  @Test
+  fun revokedAuthorizationTakesPrecedenceOverPreviousConnection() {
+    assertEquals(
+      ShizukuConnectionState.AUTHORIZATION_REQUIRED,
+      ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = true,
+        permissionGranted = false,
+        binderAlive = false,
+        wasConnected = true,
+      ),
+    )
+  }
+
 }
