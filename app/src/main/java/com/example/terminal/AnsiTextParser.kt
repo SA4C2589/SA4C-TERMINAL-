@@ -16,23 +16,23 @@ import com.example.ui.theme.WindowsAzure
 
 object AnsiTextParser {
 
-  private val ansiSgrRegex = Regex("\u001B\\[([0-9;]*)m")
-  private val nonSgrControlRegex = Regex("\u001B\\[[0-9;?]*[A-Za-ln-z]|\\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)")
+  private val ansiSgrRegex = Regex("\\u001B\\[([0-9;]*)m")
+  private val nonSgrControlRegex = Regex("\\u001B\\[[0-9;?]*[A-Za-ln-z]|\\u001B\\][^\\u0007\\u001B]*(?:\\u0007|\\u001B\\\\)")
 
   fun normalizeVt100(raw: String): String {
     val cleaned = nonSgrControlRegex.replace(raw, "")
-    if (!cleaned.contains('\r')) return cleaned
+    if (!cleaned.contains('\\r')) return cleaned
 
     // CRLF is a line break; a bare CR rewrites only the current line.
     return cleaned
-      .replace("\r\n", "\n")
-      .split('\n')
-      .joinToString("\n") { line -> line.substringAfterLast('\r') }
+      .replace("\\r\\n", "\\n")
+      .split('\\n')
+      .joinToString("\\n") { line -> line.substringAfterLast('\\r') }
   }
 
   fun parse(rawInput: String, defaultColor: Color): AnnotatedString {
     val raw = normalizeVt100(rawInput)
-    if (!raw.contains('\u001B')) {
+    if (!raw.contains('\\u001B')) {
       return AnnotatedString(raw)
     }
     return buildAnnotatedString {
@@ -95,10 +95,12 @@ object AnsiTextParser {
             0 -> SpanStyle(color = defaultColor)
             1 -> style.copy(fontWeight = FontWeight.Bold)
             3 -> style.copy(fontStyle = FontStyle.Italic)
-            4 -> style.copy(textDecoration = TextDecoration.Underline)
+            4 -> style.copy(textDecoration = combineDecorations(style.textDecoration, TextDecoration.Underline))
+            9 -> style.copy(textDecoration = combineDecorations(style.textDecoration, TextDecoration.LineThrough))
             22 -> style.copy(fontWeight = FontWeight.Normal)
             23 -> style.copy(fontStyle = FontStyle.Normal)
             24 -> style.copy(textDecoration = TextDecoration.None)
+            29 -> style.copy(textDecoration = withoutDecoration(style.textDecoration, TextDecoration.LineThrough))
             30, 90 -> style.copy(color = ansiPaletteColor(code))
             in 31..37, in 91..97 -> style.copy(color = ansiPaletteColor(code))
             39 -> style.copy(color = defaultColor)
@@ -111,6 +113,20 @@ object AnsiTextParser {
       index++
     }
     return style
+  }
+
+  private fun combineDecorations(current: TextDecoration?, added: TextDecoration): TextDecoration {
+    val decorations = mutableListOf<TextDecoration>()
+    if (current != null && current != TextDecoration.None) decorations += current
+    if (added !in decorations) decorations += added
+    return TextDecoration.combine(decorations)
+  }
+
+  private fun withoutDecoration(current: TextDecoration?, removed: TextDecoration): TextDecoration {
+    if (current == null || current == TextDecoration.None) return TextDecoration.None
+    val remaining = listOf(TextDecoration.Underline, TextDecoration.LineThrough, TextDecoration.Overline)
+      .filter { it != removed && current.contains(it) }
+    return if (remaining.isEmpty()) TextDecoration.None else TextDecoration.combine(remaining)
   }
 
   private fun xtermColor(index: Int): Color {
