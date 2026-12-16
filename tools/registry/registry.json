@@ -378,6 +378,35 @@
         "integration": "standalone",
         "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
       }
+    },
+    {
+      "id": "sa4c.files.symlink-entry-report",
+      "name": "Read-only Symbolic Link Entry Report",
+      "description": "Lists symbolic-link names in one explicitly named directory without resolving targets or reading their contents.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/symlink-entry-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "pending-ci"
+      }
     }
   ]
 }
