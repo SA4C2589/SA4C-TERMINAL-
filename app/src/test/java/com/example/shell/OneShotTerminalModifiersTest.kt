@@ -21,3 +21,27 @@ class OneShotTerminalModifiersTest {
     assertEquals(false to false, modifiers.take())
   }
 }
+
+  @Test
+  fun `clearing session state resets both modifier toggles`() {
+    val state = TerminalModifierState()
+    state.ctrlOn = true
+    state.altOn = true
+
+    state.clear()
+
+    assertEquals(false, state.ctrlOn)
+    assertEquals(false, state.altOn)
+  }
+
+  @Test
+  fun `clearing session state leaves later toggles independent`() {
+    val state = TerminalModifierState()
+    state.ctrlOn = true
+    state.altOn = true
+    state.clear()
+    state.altOn = true
+
+    assertEquals(false, state.ctrlOn)
+    assertEquals(true, state.altOn)
+  }
