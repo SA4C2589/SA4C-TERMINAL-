@@ -29,6 +29,7 @@ The runner executes the checks in this order and stops at the first failure:
 17. Read-only Symbolic Link Entry Report tests (file/directory/broken link identification, no target disclosure, non-recursion, bounded results and invalid target rejection)
 18. Read-only File Modification-Time Report tests (UTC timestamp formatting and ordering, result limits, symlink exclusion, non-recursion, and invalid target rejection)
 19. Read-only Directory Entry Counter tests (entry classification, symlink counting without target traversal, empty directories, and invalid targets)
+20. Read-only Text Encoding Probe tests (UTF-8 and UTF-16 BOM recognition, UTF-8 sample validation, binary-like markers, bounded reads, and invalid targets)
 
 ## Requirements
 
