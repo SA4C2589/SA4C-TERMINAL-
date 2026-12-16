@@ -59,6 +59,29 @@ class ShizukuSnapshotObserverTest {
     assertTrue(attempts == listOf(1, 2, 3))
   }
 
+
+  @Test
+  fun stoppingRuntimeClearsPendingFlagAndPreservesObservedStatus() {
+    val snapshot = ShizukuRuntimeSnapshot(
+      state = ShizukuConnectionState.AUTHORIZED,
+      serviceAvailable = true,
+      permissionGranted = true,
+      binderAlive = true,
+      shouldShowPermissionRationale = false,
+      permissionRequestPending = true,
+      identity = ShizukuServiceIdentity.SHIZUKU,
+    )
+
+    val stopped = snapshotAfterShizukuRuntimeStop(snapshot)
+
+    assertFalse(stopped.permissionRequestPending)
+    assertTrue(stopped.state == snapshot.state)
+    assertTrue(stopped.serviceAvailable)
+    assertTrue(stopped.permissionGranted)
+    assertTrue(stopped.binderAlive)
+    assertTrue(stopped.identity == snapshot.identity)
+  }
+
   @Test
   fun fatalListenerCleanupErrorIsNotSwallowed() {
     val fatal = AssertionError("fatal cleanup error")
