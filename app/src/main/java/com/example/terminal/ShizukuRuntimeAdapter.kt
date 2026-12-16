@@ -1,0 +1,184 @@
+package com.example.terminal
+
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+
+/**
+ * Main-process adapter for the documented Shizuku Binder and permission lifecycle.
+ *
+ * Call start/stop and requestPermission from the main thread. Permission is never
+ * requested automatically: requestPermission() must be called from an explicit
+ * user action. This adapter exposes status only; it does not execute remote commands.
+ */
+internal class ShizukuRuntimeAdapter(
+  private val onSnapshotChanged: (ShizukuRuntimeSnapshot) -> Unit,
+) {
+  private var started = false
+  private var wasConnected = false
+  private var latestSnapshot = ShizukuRuntimeSnapshot()
+
+  private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+    refresh()
+  }
+
+  private val binderDeadListener = Shizuku.OnBinderDeadListener {
+    refresh()
+  }
+
+  private val permissionResultListener =
+    Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
+      if (requestCode == PERMISSION_REQUEST_CODE) {
+        refresh()
+      }
+    }
+
+  fun start() {
+    if (started) return
+    started = true
+    Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+    Shizuku.addBinderDeadListener(binderDeadListener)
+    Shizuku.addRequestPermissionResultListener(permissionResultListener)
+    refresh()
+  }
+
+  fun stop() {
+    if (!started) return
+    started = false
+    Shizuku.removeBinderReceivedListener(binderReceivedListener)
+    Shizuku.removeBinderDeadListener(binderDeadListener)
+    Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+  }
+
+  /**
+   * Requests Shizuku permission only when called explicitly by the UI.
+   * Returns false when unavailable, unsupported, already granted, or when
+   * the UI should first show the permission rationale.
+   */
+  fun requestPermission(): Boolean {
+    if (!started) return false
+
+    return try {
+      if (!Shizuku.pingBinder() || Shizuku.isPreV11()) {
+        refresh()
+        false
+      } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+        refresh()
+        false
+      } else if (Shizuku.shouldShowRequestPermissionRationale()) {
+        refresh()
+        false
+      } else {
+        Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
+        true
+      }
+    } catch (_: RuntimeException) {
+      publishError()
+      false
+    } catch (_: SecurityException) {
+      publishError()
+      false
+    }
+  }
+
+  fun currentSnapshot(): ShizukuRuntimeSnapshot = latestSnapshot
+
+  private fun refresh() {
+    if (!started) return
+
+    try {
+      val binderAlive = Shizuku.pingBinder()
+      if (!binderAlive) {
+        publish(
+          ShizukuRuntimeSnapshot(
+            state = ShizukuConnectionStatePolicy.resolve(
+              serviceAvailable = false,
+              wasConnected = wasConnected,
+            ),
+          ),
+        )
+        return
+      }
+
+      val supported = !Shizuku.isPreV11()
+      if (!supported) {
+        publish(
+          ShizukuRuntimeSnapshot(
+            state = ShizukuConnectionStatePolicy.resolve(
+              serviceAvailable = true,
+              supported = false,
+              binderAlive = true,
+              wasConnected = wasConnected,
+            ),
+            binderAlive = true,
+          ),
+        )
+        return
+      }
+
+      val permissionGranted =
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+      val shouldShowRationale =
+        !permissionGranted && Shizuku.shouldShowRequestPermissionRationale()
+      val identity = if (permissionGranted) {
+        ShizukuServiceIdentityPolicy.classify(Shizuku.getUid())
+      } else {
+        ShizukuServiceIdentity.UNKNOWN
+      }
+      val state = ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = permissionGranted,
+        binderAlive = true,
+        wasConnected = wasConnected,
+      )
+      if (state == ShizukuConnectionState.CONNECTED) {
+        wasConnected = true
+      }
+
+      publish(
+        ShizukuRuntimeSnapshot(
+          state = state,
+          serviceAvailable = true,
+          permissionGranted = permissionGranted,
+          binderAlive = true,
+          shouldShowPermissionRationale = shouldShowRationale,
+          identity = identity,
+        ),
+      )
+    } catch (_: RuntimeException) {
+      publishError()
+    } catch (_: SecurityException) {
+      publishError()
+    }
+  }
+
+  private fun publishError() {
+    publish(
+      ShizukuRuntimeSnapshot(
+        state = ShizukuConnectionStatePolicy.resolve(
+          serviceAvailable = latestSnapshot.serviceAvailable,
+          hasError = true,
+          wasConnected = wasConnected,
+        ),
+      ),
+    )
+  }
+
+  private fun publish(snapshot: ShizukuRuntimeSnapshot) {
+    latestSnapshot = snapshot
+    onSnapshotChanged(snapshot)
+  }
+
+  private companion object {
+    const val PERMISSION_REQUEST_CODE = 0x5341
+  }
+}
+
+internal data class ShizukuRuntimeSnapshot(
+  val state: ShizukuConnectionState = ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
+  val serviceAvailable: Boolean = false,
+  val permissionGranted: Boolean = false,
+  val binderAlive: Boolean = false,
+  val shouldShowPermissionRationale: Boolean = false,
+  val identity: ShizukuServiceIdentity = ShizukuServiceIdentity.UNKNOWN,
+)
