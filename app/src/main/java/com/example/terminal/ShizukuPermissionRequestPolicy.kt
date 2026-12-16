@@ -20,11 +20,14 @@ internal object ShizukuPermissionRequestPolicy {
     supported: Boolean,
     permissionGranted: Boolean,
     shouldShowRationale: Boolean,
+    rationaleExplained: Boolean = false,
   ): ShizukuPermissionRequestDecision {
     if (!serviceAvailable) return ShizukuPermissionRequestDecision.SERVICE_UNAVAILABLE
     if (!supported) return ShizukuPermissionRequestDecision.UNSUPPORTED
     if (permissionGranted) return ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED
-    if (shouldShowRationale) return ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST
+    if (shouldShowRationale && !rationaleExplained) {
+      return ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST
+    }
     return ShizukuPermissionRequestDecision.REQUEST_ALLOWED
   }
 }
