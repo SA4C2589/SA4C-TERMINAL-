@@ -28,7 +28,7 @@ class OneShotShellProcessRunnerTest {
   @Test
   fun timesOutAndTerminatesAStalledChild() {
     val result = OneShotShellProcessRunner.run(
-      command = listOf(shell, "-c", "sleep 5"),
+      command = listOf(shell, "-c", "exec sleep 5"),
       workDir = File("."),
       environment = emptyMap(),
       timeoutMillis = 100L,
@@ -36,6 +36,21 @@ class OneShotShellProcessRunnerTest {
 
     assertTrue(result.timedOut)
     assertNotNull(result.exitCode)
+  }
+
+  @Test
+  fun writesAndClosesChildStandardInput() {
+    val result = OneShotShellProcessRunner.run(
+      command = listOf(shell, "-c", "cat"),
+      workDir = File("."),
+      environment = emptyMap(),
+      stdin = "input-data".toByteArray(),
+      timeoutMillis = 2_000L,
+    )
+
+    assertEquals("input-data", result.output)
+    assertEquals(0, result.exitCode)
+    assertFalse(result.timedOut)
   }
 
   @Test
