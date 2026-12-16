@@ -35,10 +35,14 @@ internal class ShizukuRuntimeAdapter(
   fun start() {
     if (started) return
     started = true
-    Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
-    Shizuku.addBinderDeadListener(binderDeadListener)
-    Shizuku.addRequestPermissionResultListener(permissionResultListener)
-    refresh()
+    try {
+      Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+      Shizuku.addBinderDeadListener(binderDeadListener)
+      Shizuku.addRequestPermissionResultListener(permissionResultListener)
+      refresh()
+    } catch (_: RuntimeException) {
+      publishError()
+    }
   }
 
   fun stop() {
