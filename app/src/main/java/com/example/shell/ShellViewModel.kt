@@ -10,6 +10,7 @@ import java.util.Properties
 import com.termux.terminal.TerminalColors
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import com.example.BuildConfig
@@ -74,7 +75,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   private val _storageRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
   val storageRequests: SharedFlow<Unit> = _storageRequests
   private var apiBridge: ApiBridge? = null
-  private var lastCreate = 0L
+  private var lastCreateElapsedRealtime = 0L
   @Volatile private var isClearing = false
 
   private val _installState = MutableStateFlow<InstallState>(InstallState.Idle)
@@ -175,7 +176,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     val session = TerminalSession(shell, home, args, ShellEnv.build(ctx, nativeReady), 4000, sessionClient)
     // A newly selected tab must never inherit Ctrl/Alt toggles from the previous session.
     terminalModifierState.clear()
-    lastCreate = System.currentTimeMillis()
+    lastCreateElapsedRealtime = SystemClock.elapsedRealtime()
     crashed = false
     sessions.add(session)
     activeIndex = sessions.lastIndex
@@ -207,7 +208,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     sessions.removeAt(idx)
     if (sessions.isEmpty()) {
       // Do not respawn a PTY while the ViewModel is shutting down.
-      val elapsed = System.currentTimeMillis() - lastCreate
+      val elapsed = (SystemClock.elapsedRealtime() - lastCreateElapsedRealtime).coerceAtLeast(0L)
       if (SessionLifecyclePolicy.didExitImmediately(isClearing, elapsed)) crashed = true
       else if (SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing, elapsed)) newSession()
     } else {
