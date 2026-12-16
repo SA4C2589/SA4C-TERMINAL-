@@ -188,12 +188,17 @@ internal class ShizukuRuntimeAdapter(
   }
 
   private fun publishError() {
+    // A runtime exception makes any outstanding permission request state
+    // unreliable; do not leave the UI waiting on a result we can no longer track.
+    permissionRequestPending = false
     publish(
-      ShizukuRuntimeSnapshot(
-        state = ShizukuConnectionStatePolicy.resolve(
-          serviceAvailable = latestSnapshot.serviceAvailable,
-          hasError = true,
-          wasConnected = wasConnected,
+      snapshotAfterShizukuRuntimeError(
+        ShizukuRuntimeSnapshot(
+          state = ShizukuConnectionStatePolicy.resolve(
+            serviceAvailable = latestSnapshot.serviceAvailable,
+            hasError = true,
+            wasConnected = wasConnected,
+          ),
         ),
       ),
     )
@@ -224,6 +229,11 @@ internal fun notifyShizukuSnapshotObserver(
 }
 
 
+
+/** Clears transient permission-request state after an adapter runtime error. */
+internal fun snapshotAfterShizukuRuntimeError(
+  snapshot: ShizukuRuntimeSnapshot,
+): ShizukuRuntimeSnapshot = snapshot.copy(permissionRequestPending = false)
 
 /** Clears transient permission-request state when the runtime adapter stops. */
 internal fun snapshotAfterShizukuRuntimeStop(
