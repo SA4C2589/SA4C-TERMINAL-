@@ -250,6 +250,13 @@ fun PermissionCenterScreen() {
             style = MaterialTheme.typography.bodySmall,
           )
         }
+        if (shizukuSnapshot.permissionRequestPending) {
+          Text(
+            "Waiting for the Shizuku authorization response…",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
         if (shizukuSnapshot.state == ShizukuConnectionState.AUTHORIZATION_REQUIRED) {
           OutlinedButton(
             onClick = {
@@ -259,10 +266,13 @@ fun PermissionCenterScreen() {
                 shizukuAdapter.requestPermission()
               }
             },
+            enabled = !shizukuSnapshot.permissionRequestPending,
             modifier = Modifier.testTag("permission_shizuku_request"),
           ) {
             Text(
-              if (shizukuSnapshot.shouldShowPermissionRationale) {
+              if (shizukuSnapshot.permissionRequestPending) {
+                "Authorization request pending…"
+              } else if (shizukuSnapshot.shouldShowPermissionRationale) {
                 "Review authorization explanation"
               } else {
                 "Request Shizuku authorization"
