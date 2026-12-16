@@ -5,6 +5,8 @@ package com.example.terminal
  *
  * This model deliberately does not infer service availability or authorization.
  * A future Android adapter must supply fresh observations from the documented API.
+ * A live Binder alone is never enough to claim CONNECTED: service availability
+ * and the app's current Shizuku authorization must also be confirmed.
  */
 internal enum class ShizukuConnectionState {
   NOT_INSTALLED_OR_UNAVAILABLE,
