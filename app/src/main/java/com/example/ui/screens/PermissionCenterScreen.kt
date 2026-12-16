@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ fun PermissionCenterScreen() {
   var rootResult by remember { mutableStateOf<RootAccessResult?>(null) }
   var checking by remember { mutableStateOf(false) }
   var shizukuSnapshot by remember { mutableStateOf(ShizukuRuntimeSnapshot()) }
+  var showShizukuRationale by remember { mutableStateOf(false) }
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -108,6 +111,36 @@ fun PermissionCenterScreen() {
 
   val rootStatus = rootResult?.status
   val rootAvailable = rootStatus == RootAccessStatus.ROOT_CONFIRMED
+
+  if (showShizukuRationale) {
+    AlertDialog(
+      onDismissRequest = { showShizukuRationale = false },
+      title = { Text("About Shizuku authorization") },
+      text = {
+        Text(
+          "Shizuku can provide user-authorized access to supported Android APIs. " +
+            "Granting permission does not make SA4C root, and this integration currently " +
+            "reports status only; it does not run remote commands. Continue only if you " +
+            "want to authorize SA4C in the Shizuku app."
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showShizukuRationale = false
+            shizukuAdapter.requestPermission(rationaleExplained = true)
+          },
+        ) {
+          Text("Continue to Shizuku")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showShizukuRationale = false }) {
+          Text("Cancel")
+        }
+      },
+    )
+  }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -216,6 +249,26 @@ fun PermissionCenterScreen() {
             "Reported service identity: ${shizukuSnapshot.identity.name}",
             style = MaterialTheme.typography.bodySmall,
           )
+        }
+        if (shizukuSnapshot.state == ShizukuConnectionState.AUTHORIZATION_REQUIRED) {
+          OutlinedButton(
+            onClick = {
+              if (shizukuSnapshot.shouldShowPermissionRationale) {
+                showShizukuRationale = true
+              } else {
+                shizukuAdapter.requestPermission()
+              }
+            },
+            modifier = Modifier.testTag("permission_shizuku_request"),
+          ) {
+            Text(
+              if (shizukuSnapshot.shouldShowPermissionRationale) {
+                "Review authorization explanation"
+              } else {
+                "Request Shizuku authorization"
+              }
+            )
+          }
         }
       }
     }
