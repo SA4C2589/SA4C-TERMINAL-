@@ -66,7 +66,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
-| TOOLS-T01 | Add the pure Kotlin/JVM tool descriptor contract: 13 descriptor fields plus schemaVersion, strict JSON parser, model/parser/validator, JSON Schema, registry examples, and JVM regression tests. Register :tools with the root Gradle build and add a focused JVM-only GitHub Actions workflow. | `28616fe47567f53329582ed682dd386238495065`, `a94fcbbc5584025a3bc462495e2b89419b30afd5`, `f579ce88aa92783dfdc9128bc6ff6bbae89956bc`, `e7ef8965802712357f42edc4f8766a9f80f88a68`, `fd514f2f2f0f62b375c88609356fde33563b0c22`, `36374c251028c1c6534b7b1385bd9fc7fc6a0d91` | In Progress. Claude reports 26 JUnit tests passed with kotlinc 2.0.21/JDK 21 outside Gradle. Root Gradle integration and dedicated CI workflow are committed; Gradle/CI result pending. Do not count toward the 120-task milestone until :tools:test passes in GitHub Actions. Limitations: scalar input parameters only; no Tool interface or execution layer. |
+| TOOLS-T01 | Add the pure Kotlin/JVM tool descriptor contract: 13 descriptor fields plus schemaVersion, strict JSON parser, model/parser/validator, JSON Schema, registry examples, and JVM regression tests. Register :tools with the root Gradle build and add a focused JVM-only GitHub Actions workflow. | `28616fe47567f53329582ed682dd386238495065`, `a94fcbbc5584025a3bc462495e2b89419b30afd5`, `f579ce88aa92783dfdc9128bc6ff6bbae89956bc`, `e7ef8965802712357f42edc4f8766a9f80f88a68`, `fd514f2f2f0f62b375c88609356fde33563b0c22`, `36374c251028c1c6534b7b1385bd9fc7fc6a0d91` | Complete. GitHub Actions run `49729604200` succeeded; Gradle compiled :tools and all JVM tests passed. Claude's independent kotlinc/JUnit run reported 26 tests passed. Limitations: scalar input parameters only; no Tool interface or execution layer. |
 
 ## Completed in this development cycle
 
@@ -93,10 +93,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 36
+- Completed task rows credited toward the milestone: 37
 - Target: 120
-- Remaining completed tasks: 84
+- Remaining completed tasks: 83
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
