@@ -41,4 +41,43 @@ class ShizukuSnapshotObserverTest {
 
     assertTrue(propagated)
   }
+  @Test
+  fun listenerCleanupContinuesAfterRuntimeFailure() {
+    val attempts = mutableListOf<Int>()
+
+    runShizukuListenerCleanups(
+      listOf(
+        { attempts += 1 },
+        {
+          attempts += 2
+          throw IllegalStateException("cleanup failure")
+        },
+        { attempts += 3 },
+      ),
+    )
+
+    assertTrue(attempts == listOf(1, 2, 3))
+  }
+
+  @Test
+  fun fatalListenerCleanupErrorIsNotSwallowed() {
+    val fatal = AssertionError("fatal cleanup error")
+    var laterCleanupRan = false
+    var propagated = false
+
+    try {
+      runShizukuListenerCleanups(
+        listOf(
+          { throw fatal },
+          { laterCleanupRan = true },
+        ),
+      )
+    } catch (error: AssertionError) {
+      propagated = error === fatal
+    }
+
+    assertTrue(propagated)
+    assertFalse(laterCleanupRan)
+  }
+
 }
