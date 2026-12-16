@@ -61,6 +61,24 @@ class ShizukuSnapshotObserverTest {
 
 
   @Test
+  fun unavailableServiceClearsPendingFlagAndPreservesUnavailableStatus() {
+    val snapshot = ShizukuRuntimeSnapshot(
+      state = ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE,
+      serviceAvailable = false,
+      permissionGranted = false,
+      binderAlive = false,
+      permissionRequestPending = true,
+    )
+
+    val unavailable = snapshotAfterShizukuServiceUnavailable(snapshot)
+
+    assertFalse(unavailable.permissionRequestPending)
+    assertTrue(unavailable.state == ShizukuConnectionState.NOT_INSTALLED_OR_UNAVAILABLE)
+    assertFalse(unavailable.serviceAvailable)
+    assertFalse(unavailable.binderAlive)
+  }
+
+  @Test
   fun runtimeErrorClearsPendingFlagAndPreservesErrorStatus() {
     val snapshot = ShizukuRuntimeSnapshot(
       state = ShizukuConnectionState.ERROR,
