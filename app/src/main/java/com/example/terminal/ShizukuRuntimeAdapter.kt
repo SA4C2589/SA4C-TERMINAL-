@@ -74,9 +74,6 @@ internal class ShizukuRuntimeAdapter(
     } catch (_: RuntimeException) {
       publishError()
       false
-    } catch (_: SecurityException) {
-      publishError()
-      false
     }
   }
 
