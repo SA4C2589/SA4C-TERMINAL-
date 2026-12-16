@@ -886,17 +886,19 @@ class Sa4cEnvironmentRepository(private val context: Context) {
             } else {
               CommandResult.Immediate(listOf("Device is standard (unrooted) — running in SA4C user sandbox." to TerminalLineKind.INFO))
             }
-          } else if (RootBridge.isDeviceRooted()) {
-            val (_, lines) = RootBridge.runRootCommand(subCmd, workDir)
-            CommandResult.Immediate(lines)
           } else {
-            val fallback = executeSingleSegment(subCmd, currentEnv, currentWorkingDir, stdinLines)
-            when (fallback) {
-              is CommandResult.Immediate ->
-                fallback.copy(
-                  outputLines = listOf("[unrooted fallback: running in standard mode]" to TerminalLineKind.WARNING) + fallback.outputLines
-                )
-              else -> fallback
+            val (executed, lines) = RootBridge.runRootCommand(subCmd, workDir)
+            if (executed) {
+              CommandResult.Immediate(lines)
+            } else {
+              val fallback = executeSingleSegment(subCmd, currentEnv, currentWorkingDir, stdinLines)
+              when (fallback) {
+                is CommandResult.Immediate ->
+                  fallback.copy(
+                    outputLines = listOf("[root authorization not confirmed: running in standard mode]" to TerminalLineKind.WARNING) + fallback.outputLines
+                  )
+                else -> fallback
+              }
             }
           }
         }
