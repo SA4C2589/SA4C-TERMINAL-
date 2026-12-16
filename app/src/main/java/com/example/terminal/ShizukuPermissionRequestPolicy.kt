@@ -21,8 +21,8 @@ internal object ShizukuPermissionRequestPolicy {
     permissionGranted: Boolean,
     shouldShowRationale: Boolean,
   ): ShizukuPermissionRequestDecision {
-    if (!supported) return ShizukuPermissionRequestDecision.UNSUPPORTED
     if (!serviceAvailable) return ShizukuPermissionRequestDecision.SERVICE_UNAVAILABLE
+    if (!supported) return ShizukuPermissionRequestDecision.UNSUPPORTED
     if (permissionGranted) return ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED
     if (shouldShowRationale) return ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST
     return ShizukuPermissionRequestDecision.REQUEST_ALLOWED
