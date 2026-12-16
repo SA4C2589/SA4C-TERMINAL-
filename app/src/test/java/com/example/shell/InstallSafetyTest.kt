@@ -14,6 +14,11 @@ class InstallSafetyTest {
     assertNull(InstallSafety.storageError(3L * 1024L * 1024L, 2L))
     assertTrue(InstallSafety.storageError(1L * 1024L * 1024L, 2L)!!.contains("Not enough free storage"))
     assertEquals("Invalid storage requirement.", InstallSafety.storageError(100L, 0L))
+    assertEquals(
+      "Invalid storage requirement.",
+      InstallSafety.storageError(Long.MAX_VALUE, Long.MAX_VALUE),
+    )
+    assertTrue(InstallSafety.storageError(Long.MAX_VALUE, Long.MAX_VALUE / (1024L * 1024L)) == null)
   }
 
   @Test
@@ -89,6 +94,13 @@ class InstallSafetyTest {
     val header = ByteArray(512)
     "not-octal".toByteArray().copyInto(header, 148)
     assertFalse(InstallSafety.isValidTarHeaderChecksum(header))
+  }
+
+  @Test
+  fun `directory byte accumulation saturates instead of overflowing`() {
+    assertEquals(Long.MAX_VALUE, InstallSafety.saturatingAddBytes(Long.MAX_VALUE - 5L, 10L))
+    assertEquals(15L, InstallSafety.saturatingAddBytes(10L, 5L))
+    assertEquals(10L, InstallSafety.saturatingAddBytes(-1L, 10L))
   }
 
   @Test
