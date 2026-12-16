@@ -142,4 +142,19 @@ class ShizukuConnectionStatePolicyTest {
     )
   }
 
+  @Test
+  fun runtimeErrorTakesPrecedenceOverAuthorizationAndStaleConnection() {
+    assertEquals(
+      ShizukuConnectionState.ERROR,
+      ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = true,
+        supported = true,
+        permissionGranted = false,
+        binderAlive = false,
+        wasConnected = true,
+        hasError = true,
+      ),
+    )
+  }
+
 }
