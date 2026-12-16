@@ -69,7 +69,7 @@ class ShizukuSnapshotObserverTest {
       binderAlive = true,
       shouldShowPermissionRationale = false,
       permissionRequestPending = true,
-      identity = ShizukuServiceIdentity.SHIZUKU,
+      identity = ShizukuServiceIdentity.ADB_SHELL,
     )
 
     val stopped = snapshotAfterShizukuRuntimeStop(snapshot)
