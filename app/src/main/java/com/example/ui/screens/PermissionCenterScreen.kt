@@ -23,6 +23,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.unit.dp
 import com.example.terminal.RootAccessResult
 import com.example.terminal.RootAccessStatus
@@ -35,7 +40,35 @@ import kotlinx.coroutines.withContext
 fun PermissionCenterScreen() {
   var rootResult by remember { mutableStateOf<RootAccessResult?>(null) }
   var checking by remember { mutableStateOf(false) }
+  val context = LocalContext.current
+  var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+  var notificationsEnabled by remember {
+    mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+  }
   val scope = rememberCoroutineScope()
+
+  fun refreshAndroidPermissionStatus() {
+    overlayGranted = Settings.canDrawOverlays(context)
+    notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+  }
+
+  fun openPermissionSettings(action: String) {
+    val intent = when (action) {
+      "overlay" -> Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:${context.packageName}"),
+      )
+      else -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    try {
+      context.startActivity(intent)
+    } catch (_: Exception) {
+      context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+      )
+    }
+  }
 
   fun refreshRootStatus() {
     if (checking) return
@@ -65,6 +98,40 @@ fun PermissionCenterScreen() {
         Text("Standard Mode", style = MaterialTheme.typography.titleMedium)
         Text("AVAILABLE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         Text("Uses the app's normal Android sandbox permissions. This is the current default execution context.")
+      }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().testTag("permission_overlay_mode")) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Display Over Other Apps", style = MaterialTheme.typography.titleMedium)
+        Text(
+          if (overlayGranted) "GRANTED" else "NOT GRANTED",
+          color = if (overlayGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.labelLarge,
+        )
+        Text("Allows the optional floating terminal window. Android requires the user to grant this special app access explicitly.")
+        if (!overlayGranted) {
+          OutlinedButton(onClick = { openPermissionSettings("overlay") }) {
+            Text("Open overlay permission settings")
+          }
+        }
+      }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().testTag("permission_notifications_mode")) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Notifications", style = MaterialTheme.typography.titleMedium)
+        Text(
+          if (notificationsEnabled) "ENABLED" else "DISABLED",
+          color = if (notificationsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.labelLarge,
+        )
+        Text("Controls whether SA4C can show session and task notifications. This status is read from Android; it does not imply notification-list access.")
+        if (!notificationsEnabled) {
+          OutlinedButton(onClick = { openPermissionSettings("notifications") }) {
+            Text("Open notification settings")
+          }
+        }
       }
     }
 
@@ -136,7 +203,14 @@ fun PermissionCenterScreen() {
       }
     }
 
-    Button(onClick = { refreshRootStatus() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+    Button(
+      onClick = {
+        refreshAndroidPermissionStatus()
+        refreshRootStatus()
+      },
+      enabled = !checking,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
       Text("Refresh permission status")
     }
   }
