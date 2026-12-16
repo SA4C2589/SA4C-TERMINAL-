@@ -80,7 +80,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Source compiles in Android CI, but the full test task is blocked by Robolectric Maven artifact retrieval failures (`MavenArtifactFetcher` / HTTP file-not-found) in four Robolectric test classes; a failed-job retry reproduced the infrastructure failure. Not credited until a green validation run. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
-| D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Test-class brace error fixed; CI run `49733401572` in progress. Earlier run `49732233261` had 4 Robolectric dependency-retrieval failures plus this JUnit class-definition error. Not credited until a green validation run. |
+| D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Complete. Android JVM CI run `49733401572` succeeded; source compilation and all unit tests passed after correcting the JUnit test-class brace. |
 
 ## Deferred for later device validation
 
@@ -101,10 +101,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 38
+- Completed task rows credited toward the milestone: 39
 - Target: 120
-- Remaining completed tasks: 82
+- Remaining completed tasks: 81
 - Historical task audit: pending
-- In-progress task rows not yet credited: 2
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
