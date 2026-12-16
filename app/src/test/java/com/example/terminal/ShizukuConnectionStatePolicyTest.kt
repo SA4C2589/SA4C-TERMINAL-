@@ -127,4 +127,19 @@ class ShizukuConnectionStatePolicyTest {
     )
   }
 
+  @Test
+  fun runtimeErrorTakesPrecedenceOverUnavailableServiceAndStaleConnection() {
+    assertEquals(
+      ShizukuConnectionState.ERROR,
+      ShizukuConnectionStatePolicy.resolve(
+        serviceAvailable = false,
+        supported = true,
+        permissionGranted = false,
+        binderAlive = false,
+        wasConnected = true,
+        hasError = true,
+      ),
+    )
+  }
+
 }
