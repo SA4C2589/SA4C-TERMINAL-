@@ -107,6 +107,7 @@ SA4C-TERMINAL runs in an Android environment with Linux userspace compatibility 
 - File Line Counter: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Empty File Report: tool and test group passed in the Python 3.8/3.12/3.13 CI matrix.
 - Hidden Entry Report: tool and test group passed in CI run [#92](https://github.com/SA4C2589/SA4C-TERMINAL-/actions/runs/49723866812), Python 3.8/3.12/3.13.
+- Symbolic Link Entry Report: newly added; awaiting the 17-group CI matrix.
 - Platform coverage: Linux CI does not prove Android/PRoot device compatibility. No APK build, on-device execution, or terminal-dispatcher integration has been completed.
 
 ## Execution security
