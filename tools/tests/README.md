@@ -22,6 +22,7 @@ The runner executes the checks in this order and stops at the first failure:
 10. Read-only File Extension Analyzer tests (extension grouping, case normalization, dotfiles, symlink exclusion, non-recursion)
 11. Read-only File Size Analyzer tests (size ordering, byte totals, bounded results, symlink exclusion, non-recursion)
 12. Read-only Permission Auditor tests (permission reporting, writable-bit detection, symlink handling, non-recursion)
+13. Read-only SHA-256 File Hasher tests (known digest, multi-chunk streaming, symlink/directory/missing-file rejection)
 
 ## Requirements
 
