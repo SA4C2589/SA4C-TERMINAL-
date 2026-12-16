@@ -690,22 +690,28 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     stdinLines: List<String>?,
   ): List<Pair<String, TerminalLineKind>> {
     return try {
-      val pb = ProcessBuilder("/system/bin/sh", "-c", command)
-      pb.directory(workDir)
-      pb.redirectErrorStream(true)
-      val env = pb.environment()
-      env["HOME"] = homeDir.absolutePath
-      env["PREFIX"] = prefixDir.absolutePath
-      env["PATH"] = "${binDir.absolutePath}:/system/bin:/system/xbin:/vendor/bin"
-      sessionEnvVars.forEach { (k, v) -> env[k] = v }
-      val proc = pb.start()
-      if (stdinLines != null) {
-        proc.outputStream.write((stdinLines.joinToString("\n") + "\n").toByteArray())
+      val environment = buildMap {
+        put("HOME", homeDir.absolutePath)
+        put("PREFIX", prefixDir.absolutePath)
+        put("PATH", "${binDir.absolutePath}:/system/bin:/system/xbin:/vendor/bin")
+        putAll(sessionEnvVars)
       }
-      proc.outputStream.close()
-      val outLines = proc.inputStream.bufferedReader().readLines().map { it to TerminalLineKind.OUTPUT }
-      proc.waitFor()
-      outLines
+      val stdin = stdinLines?.let { (it.joinToString("\n") + "\n").toByteArray() }
+      val result = OneShotShellProcessRunner.run(
+        command = listOf("/system/bin/sh", "-c", command),
+        workDir = workDir,
+        environment = environment,
+        stdin = stdin,
+      )
+      buildList {
+        addAll(result.output.lineSequence().filter { it.isNotEmpty() }.map { it to TerminalLineKind.OUTPUT })
+        if (result.outputTruncated) {
+          add("sh warning: output truncated at ${OneShotShellProcessRunner.DEFAULT_MAX_OUTPUT_BYTES} bytes." to TerminalLineKind.ERROR)
+        }
+        if (result.timedOut) {
+          add("sh error: command timed out after ${OneShotShellProcessRunner.DEFAULT_TIMEOUT_MILLIS} ms." to TerminalLineKind.ERROR)
+        }
+      }
     } catch (e: Exception) {
       listOf("sh error: ${e.message}" to TerminalLineKind.ERROR)
     }
