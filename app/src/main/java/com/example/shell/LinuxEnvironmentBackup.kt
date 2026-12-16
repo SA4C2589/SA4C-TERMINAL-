@@ -122,7 +122,7 @@ class LinuxEnvironmentBackup(
   fun rollback(distro: Distro) {
     val parent = File(context.filesDir, "distro").canonicalFile
     val root = checkedRootfs(distro)
-    val preserved = File(parent, "${distro.id}.pre-restore-backup")
+    val preserved = checkedChild(parent, "${distro.id}.pre-restore-backup")
     val replaced = checkedChild(parent, "${distro.id}.replaced-import")
     val canonicalPreserved = preserved.canonicalFile
     if (canonicalPreserved.parentFile != parent || !canonicalPreserved.isDirectory) {
