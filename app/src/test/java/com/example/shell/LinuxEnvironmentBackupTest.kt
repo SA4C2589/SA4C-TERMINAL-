@@ -247,6 +247,30 @@ class LinuxEnvironmentBackupTest {
   }
 
   @Test
+  fun `rollback rejects a preserved environment with a symlinked install marker`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val root = installer.rootfsDir(Distro.DEBIAN)
+      val preserved = File(root.parentFile, "debian.pre-restore-backup").apply { mkdirs() }
+      val outsideMarker = File(temp, "outside-recovery-marker").apply { writeText("default\\n") }
+      Files.createSymbolicLink(File(preserved, ".sa4c-installed").toPath(), outsideMarker.toPath())
+      File(preserved, "etc").mkdirs()
+      File(preserved, "etc/os-release").writeText("ID=debian\\n")
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.rollback(Distro.DEBIAN)
+      }
+
+      assertEquals("before-import", File(root, "etc/sa4c.conf").readText())
+      assertTrue(outsideMarker.isFile)
+      assertFalse(File(root.parentFile, "debian.replaced-import").exists())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
   fun `rollback rejects a preserved environment redirected outside app data`() {
     val (temp, installer, backup) = fixture()
     try {
