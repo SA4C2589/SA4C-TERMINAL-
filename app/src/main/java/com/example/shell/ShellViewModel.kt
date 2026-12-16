@@ -207,7 +207,8 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       // A shell that dies right after start would loop forever; stop and let the user retry.
       if (System.currentTimeMillis() - lastCreate < 2000) crashed = true else newSession()
     } else {
-      activeIndex = activeIndex.coerceIn(0, sessions.lastIndex)
+      // Removing a tab before the active one shifts its index; keep the same PTY selected.
+      activeIndex = SessionSelection.afterRemoval(activeIndex, idx, sessions.size)
     }
     syncService()
   }

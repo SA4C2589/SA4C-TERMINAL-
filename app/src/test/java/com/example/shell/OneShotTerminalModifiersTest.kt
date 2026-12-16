@@ -44,4 +44,30 @@ class OneShotTerminalModifiersTest {
     assertEquals(false, state.ctrlOn)
     assertEquals(true, state.altOn)
   }
+
+
+  @Test
+  fun `removing a tab before the active tab preserves the active selection`() {
+    assertEquals(1, SessionSelection.afterRemoval(activeIndex = 2, removedIndex = 0, remainingCount = 3))
+  }
+
+  @Test
+  fun `removing the active tab selects the next tab at the same index`() {
+    assertEquals(1, SessionSelection.afterRemoval(activeIndex = 1, removedIndex = 1, remainingCount = 2))
+  }
+
+  @Test
+  fun `removing the last active tab selects the previous tab`() {
+    assertEquals(1, SessionSelection.afterRemoval(activeIndex = 2, removedIndex = 2, remainingCount = 2))
+  }
+
+  @Test
+  fun `removing a tab after the active tab keeps its index`() {
+    assertEquals(0, SessionSelection.afterRemoval(activeIndex = 0, removedIndex = 2, remainingCount = 2))
+  }
+
+  @Test
+  fun `empty session list resets selection to zero`() {
+    assertEquals(0, SessionSelection.afterRemoval(activeIndex = 3, removedIndex = 3, remainingCount = 0))
+  }
 }
