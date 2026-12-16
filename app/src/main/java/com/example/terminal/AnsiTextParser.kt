@@ -62,25 +62,76 @@ object AnsiTextParser {
 
   private fun applyCodes(base: SpanStyle, codes: List<Int>, defaultColor: Color): SpanStyle {
     var style = base
-    for (code in codes) {
-      style =
-        when (code) {
-          0 -> SpanStyle(color = defaultColor)
-          1 -> style.copy(fontWeight = FontWeight.Bold)
-          3 -> style.copy(fontStyle = FontStyle.Italic)
-          4 -> style.copy(textDecoration = TextDecoration.Underline)
-          22 -> style.copy(fontWeight = FontWeight.Normal)
-          23 -> style.copy(fontStyle = FontStyle.Normal)
-          24 -> style.copy(textDecoration = TextDecoration.None)
-          30, 90 -> style.copy(color = ansiPaletteColor(code))
-          in 31..37, in 91..97 -> style.copy(color = ansiPaletteColor(code))
-          39 -> style.copy(color = defaultColor)
-          in 40..47, in 100..107 -> style.copy(background = ansiPaletteColor(code - 10))
-          49 -> style.copy(background = Color.Unspecified)
-          else -> style
+    var index = 0
+    while (index < codes.size) {
+      val code = codes[index]
+      when (code) {
+        38, 48 -> {
+          val isBackground = code == 48
+          val mode = codes.getOrNull(index + 1)
+          val extendedColor = when (mode) {
+            5 -> {
+              val paletteIndex = codes.getOrNull(index + 2)
+              if (paletteIndex != null && paletteIndex in 0..255) xtermColor(paletteIndex) else null
+            }
+            2 -> {
+              val red = codes.getOrNull(index + 2)
+              val green = codes.getOrNull(index + 3)
+              val blue = codes.getOrNull(index + 4)
+              if (red != null && green != null && blue != null &&
+                red in 0..255 && green in 0..255 && blue in 0..255
+              ) Color(red, green, blue) else null
+            }
+            else -> null
+          }
+          if (extendedColor != null) {
+            style = if (isBackground) style.copy(background = extendedColor)
+              else style.copy(color = extendedColor)
+            index += if (mode == 5) 2 else 4
+          }
         }
+        else -> {
+          style = when (code) {
+            0 -> SpanStyle(color = defaultColor)
+            1 -> style.copy(fontWeight = FontWeight.Bold)
+            3 -> style.copy(fontStyle = FontStyle.Italic)
+            4 -> style.copy(textDecoration = TextDecoration.Underline)
+            22 -> style.copy(fontWeight = FontWeight.Normal)
+            23 -> style.copy(fontStyle = FontStyle.Normal)
+            24 -> style.copy(textDecoration = TextDecoration.None)
+            30, 90 -> style.copy(color = ansiPaletteColor(code))
+            in 31..37, in 91..97 -> style.copy(color = ansiPaletteColor(code))
+            39 -> style.copy(color = defaultColor)
+            in 40..47, in 100..107 -> style.copy(background = ansiPaletteColor(code - 10))
+            49 -> style.copy(background = Color.Unspecified)
+            else -> style
+          }
+        }
+      }
+      index++
     }
     return style
+  }
+
+  private fun xtermColor(index: Int): Color {
+    if (index < 16) {
+      val ansiCode = when (index) {
+        in 0..7 -> 30 + index
+        else -> 90 + (index - 8)
+      }
+      return ansiPaletteColor(ansiCode)
+    }
+    if (index >= 232) {
+      val gray = 8 + (index - 232) * 10
+      return Color(gray, gray, gray)
+    }
+    val cube = index - 16
+    val levels = intArrayOf(0, 95, 135, 175, 215, 255)
+    return Color(
+      levels[cube / 36],
+      levels[(cube / 6) % 6],
+      levels[cube % 6],
+    )
   }
 
   private fun ansiPaletteColor(code: Int): Color =
