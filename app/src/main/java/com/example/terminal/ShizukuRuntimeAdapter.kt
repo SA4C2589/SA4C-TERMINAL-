@@ -15,6 +15,7 @@ internal class ShizukuRuntimeAdapter(
 ) {
   private var started = false
   private var wasConnected = false
+  private var permissionRequestPending = false
   private var latestSnapshot = ShizukuRuntimeSnapshot()
 
   private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
@@ -28,6 +29,7 @@ internal class ShizukuRuntimeAdapter(
   private val permissionResultListener =
     Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
       if (requestCode == PERMISSION_REQUEST_CODE) {
+        permissionRequestPending = false
         refresh()
       }
     }
@@ -35,6 +37,7 @@ internal class ShizukuRuntimeAdapter(
   fun start() {
     if (started) return
     started = true
+    permissionRequestPending = false
     try {
       Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
       Shizuku.addBinderDeadListener(binderDeadListener)
@@ -50,6 +53,7 @@ internal class ShizukuRuntimeAdapter(
   fun stop() {
     if (!started) return
     started = false
+    permissionRequestPending = false
 
     // Attempt every removal independently for recoverable API failures.
     runShizukuListenerCleanups(
@@ -83,14 +87,18 @@ internal class ShizukuRuntimeAdapter(
           permissionGranted = permissionGranted,
           shouldShowRationale = shouldShowRationale,
           rationaleExplained = rationaleExplained,
+          requestPending = permissionRequestPending,
         )
       ) {
         ShizukuPermissionRequestDecision.REQUEST_ALLOWED -> {
+          permissionRequestPending = true
+          publish(latestSnapshot)
           Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
           true
         }
         ShizukuPermissionRequestDecision.EXPLAIN_RATIONALE_FIRST,
         ShizukuPermissionRequestDecision.ALREADY_AUTHORIZED,
+        ShizukuPermissionRequestDecision.REQUEST_ALREADY_PENDING,
         ShizukuPermissionRequestDecision.SERVICE_UNAVAILABLE,
         ShizukuPermissionRequestDecision.UNSUPPORTED -> {
           refresh()
@@ -98,6 +106,7 @@ internal class ShizukuRuntimeAdapter(
         }
       }
     } catch (_: RuntimeException) {
+      permissionRequestPending = false
       publishError()
       false
     }
@@ -186,7 +195,7 @@ internal class ShizukuRuntimeAdapter(
   }
 
   private fun publish(snapshot: ShizukuRuntimeSnapshot) {
-    latestSnapshot = snapshot
+    latestSnapshot = snapshot.copy(permissionRequestPending = permissionRequestPending)
     notifyShizukuSnapshotObserver(snapshot, onSnapshotChanged)
   }
 
@@ -215,6 +224,7 @@ internal data class ShizukuRuntimeSnapshot(
   val permissionGranted: Boolean = false,
   val binderAlive: Boolean = false,
   val shouldShowPermissionRationale: Boolean = false,
+  val permissionRequestPending: Boolean = false,
   val identity: ShizukuServiceIdentity = ShizukuServiceIdentity.UNKNOWN,
 )
 
