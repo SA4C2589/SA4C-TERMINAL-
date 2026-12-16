@@ -74,7 +74,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 |---|---|---|---|
 | D11-T37 | Add ANSI SGR strike-through styling (code 9) and selective reset (code 29), preserving underline when strike-through is removed; add parser regression coverage for combined decorations and reset behavior. | `adfa83c5105947d75a3dead20c07cd2a2e310696`, `d7da44e60a91af013bfbb33dbac031bd6327a437`, `2a0b7cc54bdb7e93f4818808cbc31992c7492b62`, `fe836a77ae15694e3df06e488d5f50d15514ecc9` | Complete. Android JVM CI run `49727114712` succeeded; all workflow steps including unit tests completed successfully. Initial CI failures were corrected before this green run.
 
-## Pending validation / in progress
+## Development-cycle task register
 
 | Task ID | Description | Commit SHA(s) | Status |
 |---|---|---|---|
@@ -86,8 +86,8 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T46 | Refresh live Android special-access and notification-enabled status whenever the Permission Center resumes, so changes made in Settings are reflected when the user returns without requiring a manual refresh. | `96aa9955ba2e79b7eb23e69a36529c428288bb48` | Complete. Android source compilation and JVM tests passed in CI run `49811506638`; physical Settings round-trip remains unverified. |
 | D11-T47 | Define a native-first, user-authorized integration architecture for Shizuku and ADB, separating service availability, authorization, connection lifecycle, and actual capability; document security boundaries and future acceptance criteria without claiming either transport is implemented. | `19e39ee38bceffe7b8cd25ee621b9399e0191464` | Architecture specification committed in `docs/ADB_SHIZUKU_INTEGRATION_ARCHITECTURE.md`; documentation-only task, no CI or Android runtime claim. |
 | D11-T48 | Add the official Shizuku API and provider dependencies using a pinned version-catalog entry, declare the documented ShizukuProvider in the app manifest, and update integration status documentation while leaving runtime authorization and command execution unimplemented. | `5720710806e86ffa226accf52d3ef2a1e0e224ee`, `4efda14af7bf8355ee4ec59359d50140f0177791`, `c3ab4b27d62d7055019792a9f2dead4e946603a5`, `f5f37f40e3d25ce4ecae89f2fffac8c753b89fce` | Complete. Android source compilation and all JVM tests passed in CI run `49814908341`; Shizuku service discovery, permission request, runtime actions, and physical-device integration are not implemented or verified. |
-| D11-T49 | Add a pure Kotlin Shizuku connection-state policy that keeps service availability, user authorization, live Binder connection, disconnect history, unsupported state, and errors distinct; cover all transitions with JVM regression tests without invoking privileged operations. | `359db638fe78b82db76f2a290d5eb79cefa9bcda`, `f616f463a8ad48e4c5587bbab9b5a6aa6c01a06f` | Implementation and eight JVM regression cases committed; CI validation pending. No Android Shizuku adapter, permission request, or privileged operation is implemented. |
-| D11-T50 | Add a pure Kotlin classifier for Shizuku service UID identity, explicitly distinguishing UID 0 (root), UID 2000 (ADB shell), other UIDs, and unknown; add JVM regression tests and document that identity is not a capability grant. | `fc0f9129e801901ea9989deaf8f82c428d187331`, `5a28e710d9b56a2c0280484efbabe5818daf68a7` | Implementation and four JVM regression cases committed; CI validation pending. No Shizuku runtime UID query or privileged operation is implemented. |
+| D11-T49 | Add a pure Kotlin Shizuku connection-state policy that keeps service availability, user authorization, live Binder connection, disconnect history, unsupported state, and errors distinct; cover all transitions with JVM regression tests without invoking privileged operations. | `359db638fe78b82db76f2a290d5eb79cefa9bcda`, `f616f463a8ad48e4c5587bbab9b5a6aa6c01a06f` | Complete. Android source compilation and all JVM tests passed in CI run `49816012292`; the run included the T49/T50 implementation and tests. No Android Shizuku adapter, permission request, or privileged operation is implemented. |
+| D11-T50 | Add a pure Kotlin classifier for Shizuku service UID identity, explicitly distinguishing UID 0 (root), UID 2000 (ADB shell), other UIDs, and unknown; add JVM regression tests and document that identity is not a capability grant. | `fc0f9129e801901ea9989deaf8f82c428d187331`, `5a28e710d9b56a2c0280484efbabe5818daf68a7` | Complete. Android source compilation and all JVM tests passed in CI run `49816012292`; no Shizuku runtime UID query or privileged operation is implemented. |
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Complete. Included in the successful Android JVM CI run `49733401572`; source compilation and all unit tests passed on the branch containing this change. Physical keyboard/IME layout behavior remains unverified on-device. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
 | D11-T40 | Keep Ctrl/Alt extra-key toggles scoped to the selected PTY session: clear both toggles when opening a new tab, switching sessions, or closing the active session; add JVM regression coverage for reset and independent re-toggle behavior. | `83e7ca2c231811b30536bd74c48eb4b4c43b6b0f`, `7cfb88de08027d2870d830bd28fa2cbb347c2bcd`, `d0086fae4534cf4a40c50244ec8790d8da881d89`, `4aad2f581def8e8e3f41b05871de53e5b5a274f0` | Complete. Android JVM CI run `49733401572` succeeded; source compilation and all unit tests passed after correcting the JUnit test-class brace. |
@@ -111,10 +111,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 48
+- Completed task rows credited toward the milestone: 50
 - Target: 120
-- Remaining completed tasks: 72
+- Remaining completed tasks: 70
 - Historical task audit: pending
-- In-progress task rows not yet credited: 2
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
