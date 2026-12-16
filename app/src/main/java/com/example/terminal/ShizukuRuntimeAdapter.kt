@@ -23,6 +23,7 @@ internal class ShizukuRuntimeAdapter(
   }
 
   private val binderDeadListener = Shizuku.OnBinderDeadListener {
+    permissionRequestPending = false
     refresh()
   }
 
@@ -196,7 +197,7 @@ internal class ShizukuRuntimeAdapter(
 
   private fun publish(snapshot: ShizukuRuntimeSnapshot) {
     latestSnapshot = snapshot.copy(permissionRequestPending = permissionRequestPending)
-    notifyShizukuSnapshotObserver(snapshot, onSnapshotChanged)
+    notifyShizukuSnapshotObserver(latestSnapshot, onSnapshotChanged)
   }
 
   private companion object {
