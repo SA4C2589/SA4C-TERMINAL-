@@ -25,6 +25,7 @@ The runner executes the checks in this order and stops at the first failure:
 13. Read-only SHA-256 File Hasher tests (known digest, multi-chunk streaming, symlink/directory/missing-file rejection)
 14. Read-only File Line Counter tests (empty files, newline handling, multi-chunk streaming, symlink/directory/missing-file rejection, source immutability)
 15. Read-only Empty File Report tests (zero-byte filtering, non-recursion, symlink handling, invalid limit and target rejection)
+16. Read-only Hidden Entry Report tests (hidden file/directory classification, non-recursion, symlink exclusion, bounded results and invalid target rejection)
 
 ## Requirements
 
