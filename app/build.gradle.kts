@@ -141,6 +141,9 @@ dependencies {
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
+  // Optional user-authorized Shizuku/Sui Binder integration; no privileged operation is invoked here.
+  implementation(libs.shizuku.api)
+  implementation(libs.shizuku.provider)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
