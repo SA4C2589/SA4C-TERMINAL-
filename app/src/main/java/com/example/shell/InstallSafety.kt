@@ -8,7 +8,9 @@ object InstallSafety {
   private const val BYTES_PER_MB = 1024L * 1024L
 
   fun storageError(usableBytes: Long, requiredMb: Long): String? {
-    if (requiredMb <= 0L) return "Invalid storage requirement."
+    if (requiredMb <= 0L || requiredMb > Long.MAX_VALUE / BYTES_PER_MB) {
+      return "Invalid storage requirement."
+    }
     val requiredBytes = requiredMb * BYTES_PER_MB
     if (usableBytes < requiredBytes) {
       val availableMb = usableBytes.coerceAtLeast(0L) / BYTES_PER_MB
@@ -81,6 +83,13 @@ object InstallSafety {
   /** Returns the size of regular files below an app-managed environment directory. */
   fun directorySizeBytes(root: File): Long {
     if (!root.exists() || !root.isDirectory) return 0L
-    return root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    var totalBytes = 0L
+    root.walkTopDown().filter { it.isFile }.forEach { file ->
+      val fileBytes = file.length().coerceAtLeast(0L)
+      totalBytes =
+        if (fileBytes > Long.MAX_VALUE - totalBytes) Long.MAX_VALUE
+        else totalBytes + fileBytes
+    }
+    return totalBytes
   }
 }
