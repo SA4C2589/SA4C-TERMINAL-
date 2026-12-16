@@ -24,6 +24,7 @@ The runner executes the checks in this order and stops at the first failure:
 12. Read-only Permission Auditor tests (permission reporting, writable-bit detection, symlink handling, non-recursion)
 13. Read-only SHA-256 File Hasher tests (known digest, multi-chunk streaming, symlink/directory/missing-file rejection)
 14. Read-only File Line Counter tests (empty files, newline handling, multi-chunk streaming, symlink/directory/missing-file rejection, source immutability)
+15. Read-only Empty File Report tests (zero-byte filtering, non-recursion, symlink handling, invalid limit and target rejection)
 
 ## Requirements
 
