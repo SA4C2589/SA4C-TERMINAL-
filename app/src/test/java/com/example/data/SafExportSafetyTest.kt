@@ -69,6 +69,54 @@ class SafExportSafetyTest {
   }
 
   @Test
+  fun sourceGrowthDuringCopyDeletesIncompleteDocument() {
+    val root = Files.createTempDirectory("sa4c-saf-export-growth").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("start") }
+      val destination = File(root, "destination.txt")
+      var deleted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          source.appendText("-changed")
+          destination.outputStream()
+        },
+        {
+          deleted = true
+          destination.delete()
+        },
+      )
+      assertFalse(ok)
+      assertTrue(deleted)
+      assertFalse(destination.exists())
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
+  fun sourceTruncationDuringCopyDeletesIncompleteDocument() {
+    val root = Files.createTempDirectory("sa4c-saf-export-truncate").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("original") }
+      val destination = File(root, "destination.txt")
+      var deleted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          source.writeText("x")
+          destination.outputStream()
+        },
+        {
+          deleted = true
+          destination.delete()
+        },
+      )
+      assertFalse(ok)
+      assertTrue(deleted)
+      assertFalse(destination.exists())
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
   fun sourceReadFailureDeletesIncompleteDocument() {
     val root = Files.createTempDirectory("sa4c-saf-export-failure").toFile()
     try {
