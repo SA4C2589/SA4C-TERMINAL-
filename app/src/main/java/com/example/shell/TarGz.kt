@@ -75,7 +75,12 @@ object TarGz {
     while (true) {
       if (!shouldContinue()) throw IOException("Cancelled.")
       if (!readBlock(tar, header, shouldContinue)) break
-      if (header.all { it == 0.toByte() }) break // end-of-archive marker
+      if (header.all { it == 0.toByte() }) {
+        // Drain the decompressed stream so GZIPInputStream validates its CRC and size trailer.
+        // Returning at the tar marker alone can otherwise accept a corrupt or truncated gzip file.
+        drainToEnd(tar, shouldContinue)
+        break
+      }
       if (!InstallSafety.isValidTarHeaderChecksum(header)) {
         throw IOException("Invalid tar header checksum.")
       }
@@ -344,6 +349,15 @@ object TarGz {
       Math.multiplyExact(Math.addExact(size, (BLOCK - 1).toLong()) / BLOCK, BLOCK.toLong())
     } catch (_: ArithmeticException) {
       throw IOException("Tar entry size overflows block padding.")
+    }
+  }
+
+  /** Reads through EOF so decompressor trailers (including gzip CRC/size) are validated. */
+  private fun drainToEnd(input: InputStream, shouldContinue: () -> Boolean) {
+    val buffer = ByteArray(8192)
+    while (true) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
+      if (readProgress(input, buffer, 0, buffer.size) < 0) return
     }
   }
 
