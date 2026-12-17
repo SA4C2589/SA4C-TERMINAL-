@@ -203,6 +203,7 @@ object TarGz {
                 throw IOException("Hard-link source changed during extraction.")
               }
               fs.chmod(temporary, mode or 0x180)
+              if (!shouldContinue()) throw IOException("Cancelled.")
               if (!removeExistingTarget(root, target, fs)) {
                 skipped++
               } else {
@@ -232,6 +233,7 @@ object TarGz {
               skipFully(tar, padded(size) - size, shouldContinue)
               fs.chmod(temporary, mode or 0x180) // owner rw at least
               // Keep an existing destination intact until the replacement payload is complete.
+              if (!shouldContinue()) throw IOException("Cancelled.")
               if (!removeExistingTarget(root, target, fs)) {
                 skipped++
               } else {
