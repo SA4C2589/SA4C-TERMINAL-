@@ -181,19 +181,40 @@ object TarGz {
         }
         '1' -> {
           val src = File(root, stripPath(linkName, stripComponents))
-          if (InstallSafety.isSafeArchiveEntry(linkName) &&
-            prepareParent(root, target, fs) &&
-            isInside(root, src) &&
-            src.canonicalFile.toPath().startsWith(root.toPath()) &&
-            fs.readlink(src) == null &&
-            src.isFile &&
-            removeExistingTarget(root, target, fs)
+          if (!InstallSafety.isSafeArchiveEntry(linkName) ||
+            !prepareParent(root, target, fs) ||
+            !isInside(root, src) ||
+            !src.canonicalFile.toPath().startsWith(root.toPath()) ||
+            fs.readlink(src) != null ||
+            !src.isFile
           ) {
-            src.copyTo(target, overwrite = false)
-            fs.chmod(target, mode or 0x180)
-            files++
-          } else {
             skipped++
+          } else {
+            val sourceLength = src.length()
+            val temporary = File.createTempFile(".sa4c-link-", ".partial", target.parentFile)
+            var published = false
+            try {
+              java.io.FileInputStream(src).use { source ->
+                FileOutputStream(temporary).use { out ->
+                  copyExact(source, out, sourceLength, shouldContinue)
+                }
+              }
+              if (src.length() != sourceLength) {
+                throw IOException("Hard-link source changed during extraction.")
+              }
+              fs.chmod(temporary, mode or 0x180)
+              if (!removeExistingTarget(root, target, fs)) {
+                skipped++
+              } else {
+                if (!temporary.renameTo(target)) {
+                  throw IOException("Unable to publish extracted hard-link entry.")
+                }
+                published = true
+                files++
+              }
+            } finally {
+              if (!published) temporary.delete()
+            }
           }
           skipFully(tar, padded(size), shouldContinue)
         }
