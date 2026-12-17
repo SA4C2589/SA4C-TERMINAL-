@@ -1,0 +1,55 @@
+name: Repair SA4C bootstrap manifest
+
+on:
+  push:
+    branches:
+      - second-edition
+    paths:
+      - .github/workflows/repair-bootstrap-manifest.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sa4c-bootstrap-manifest-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download existing bootstrap archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download apt-aarch64 --pattern bootstrap-aarch64.zip --dir .
+          test -s bootstrap-aarch64.zip
+
+      - name: Generate manifest from the published archive
+        run: |
+          size=$(stat -c '%s' bootstrap-aarch64.zip)
+          sha256=$(sha256sum bootstrap-aarch64.zip | cut -d ' ' -f 1)
+          python3 - "$size" "$sha256" > bootstrap-manifest.json <<'PY'
+          import json, sys
+          size, sha256 = sys.argv[1], sys.argv[2]
+          print(json.dumps({
+              "app_package": "com.sa4c.liton",
+              "files": [{
+                  "name": "bootstrap-aarch64.zip",
+                  "size": int(size),
+                  "sha256": sha256
+              }]
+          }, separators=(",", ":")))
+          PY
+          cat bootstrap-manifest.json
+
+      - name: Publish manifest to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload apt-aarch64 bootstrap-manifest.json --clobber
+          gh release view apt-aarch64 --json assets -q '.assets[].name' | grep -Fx bootstrap-manifest.json

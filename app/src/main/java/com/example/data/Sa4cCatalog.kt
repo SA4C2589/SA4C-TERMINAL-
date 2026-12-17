@@ -636,7 +636,7 @@ object Sa4cCatalog {
         ramMb = 2048,
         cpuCores = 4,
         displayBackend = "KeX VNC :5901 / SA4C-X11",
-        description = "Full Kali Linux offensive security distro with apt, nmap, metasploit, hydra & XFCE desktop bridge.",
+        description = "Kali Linux environment with apt package management and an optional XFCE desktop bridge.",
         launchCommand = "proot-distro login kali --shared-tmp",
         isInstalled = true,
       ),

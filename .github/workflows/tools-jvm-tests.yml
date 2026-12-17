@@ -1,0 +1,57 @@
+name: SA4C Tools JVM Tests
+
+on:
+  push:
+    branches:
+      - second-edition
+    paths:
+      - "tools/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/tools-jvm-tests.yml"
+  pull_request:
+    branches:
+      - second-edition
+    paths:
+      - "tools/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/tools-jvm-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sa4c-tools-jvm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tools-tests:
+    name: Compile :tools and run JVM tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-tools-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-tools-gradle-
+
+      - name: Run tools JVM tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :tools:test --no-daemon --stacktrace

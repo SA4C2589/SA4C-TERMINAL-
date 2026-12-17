@@ -1,0 +1,5 @@
+#: Rust toolchain
+@base
+clang
+cmake
+rust

@@ -39,6 +39,17 @@ object BuiltInCliTools {
 
   @Volatile private var activeHttpServer: ServerSocket? = null
 
+  internal fun resolveDownloadTarget(workDir: File, requestedPath: String): File? {
+    if (requestedPath.isBlank()) return null
+    return runCatching {
+      val root = workDir.canonicalFile
+      val requested = File(requestedPath)
+      val target = (if (requested.isAbsolute) requested else File(root, requestedPath)).canonicalFile
+      val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+      if (target == root || !target.path.startsWith(rootPrefix)) null else target
+    }.getOrNull()
+  }
+
   suspend fun runCurl(args: List<String>, workDir: File): List<Pair<String, TerminalLineKind>> =
     withContext(Dispatchers.IO) {
       if (args.isEmpty() || args.contains("-h") || args.contains("--help")) {
@@ -68,9 +79,20 @@ object BuiltInCliTools {
           } else {
             val bodyBytes = resp.body?.bytes() ?: ByteArray(0)
             if (outFileName != null) {
-              val dest = File(workDir, outFileName)
-              dest.writeBytes(bodyBytes)
-              lines.add("Saved ${bodyBytes.size} bytes to ${dest.name}" to TerminalLineKind.SUCCESS)
+              val dest = resolveDownloadTarget(workDir, outFileName)
+              if (dest == null) {
+                lines.add("curl: refusing output path outside the working directory" to TerminalLineKind.ERROR)
+                return@use lines
+              }
+              dest.parentFile?.mkdirs()
+              // Re-check after creating parents so a pre-existing symlink cannot redirect the write.
+              val verifiedDest = resolveDownloadTarget(workDir, outFileName)
+              if (verifiedDest == null) {
+                lines.add("curl: refusing output path outside the working directory" to TerminalLineKind.ERROR)
+                return@use lines
+              }
+              verifiedDest.writeBytes(bodyBytes)
+              lines.add("Saved ${bodyBytes.size} bytes to ${verifiedDest.name}" to TerminalLineKind.SUCCESS)
             } else {
               val text = String(bodyBytes)
               text.lines().take(80).forEach { lines.add(it to TerminalLineKind.OUTPUT) }
@@ -195,6 +217,16 @@ object BuiltInCliTools {
     return out
   }
 
+  internal fun resolveHttpTarget(rootDir: File, requestPath: String): File? {
+    return runCatching {
+      val root = rootDir.canonicalFile
+      val decodedPath = java.net.URI(requestPath.substringBefore('?')).path.removePrefix("/")
+      val target = if (decodedPath.isBlank()) root else File(root, decodedPath).canonicalFile
+      val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+      if (target == root || target.path.startsWith(rootPrefix)) target else null
+    }.getOrNull()
+  }
+
   fun startHttpServer(port: Int, rootDir: File, onLog: (String) -> Unit): ServerSocket {
     stopHttpServer()
     val server = ServerSocket(port)
@@ -207,12 +239,11 @@ object BuiltInCliTools {
             client.use { sock ->
               val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
               val reqLine = reader.readLine() ?: return@Thread
-              val rawPath = reqLine.split(" ").getOrNull(1)?.substringBefore("?") ?: "/"
-              val cleanRel = rawPath.trimStart('/')
-              val target =
-                if (cleanRel.isEmpty()) rootDir else File(rootDir, cleanRel).canonicalFile
+              val rawPath = reqLine.split(" ").getOrNull(1) ?: "/"
+              val cleanRel = rawPath.substringBefore("?").trimStart('/')
+              val target = resolveHttpTarget(rootDir, rawPath)
               val out = sock.getOutputStream()
-              if (!target.canonicalPath.startsWith(rootDir.canonicalPath) || !target.exists()) {
+              if (target == null || !target.exists()) {
                 val body = "<h1>404 Not Found - SA4C HTTP Server</h1>".toByteArray()
                 out.write("HTTP/1.1 404 Not Found\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray())
                 out.write(body)

@@ -28,9 +28,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,12 +65,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.shell.Distro
 import com.example.shell.InstallState
+import com.example.shell.KaliRootfsVariant
 import com.example.shell.ShellViewModel
 import com.termux.view.TerminalView
 
 private val TerminalBg = Color(0xFF0B0F14)
 
-/** Real PTY terminal (Termux emulator engine) with extra keys and a Linux/package installer. */
+/** SA4C PTY terminal with extra keys and a Linux/package installer. */
 @Composable
 fun ShellScreen(vm: ShellViewModel) {
   val installState by vm.installState.collectAsStateWithLifecycle()
@@ -74,6 +79,9 @@ fun ShellScreen(vm: ShellViewModel) {
   @Suppress("UNUSED_VARIABLE") val tick = vm.titleTick
 
   val context = LocalContext.current
+  val density = LocalDensity.current
+  // The installer banner should not steal vertical space while the software keyboard is open.
+  val imeVisible = WindowInsets.ime.getBottom(density) > 0
   val storageLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
       vm.onStorageResult(result.values.any { it })
@@ -87,9 +95,9 @@ fun ShellScreen(vm: ShellViewModel) {
     }
   }
 
-  Column(modifier = Modifier.fillMaxSize().background(TerminalBg)) {
+  Column(modifier = Modifier.fillMaxSize().background(TerminalBg).imePadding()) {
     TabsRow(vm)
-    InstallBanner(vm, installState)
+    if (!imeVisible) InstallBanner(vm, installState)
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       val session = vm.activeSession
@@ -141,9 +149,13 @@ private fun TerminalHost(vm: ShellViewModel) {
       // The renderer only paints cells that differ from the theme background, so the view paints it.
       vm.theme // recompose when the theme changes
       view.setBackgroundColor(TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND])
-      if (view.currentSession !== session) view.attachSession(session)
+      if (view.currentSession !== session) {
+        view.attachSession(session)
+        // Request focus only when a different PTY session is attached. Re-requesting it on
+        // every recomposition can steal focus from controls and repeatedly summon the IME.
+        view.requestFocus()
+      }
       view.onScreenUpdated()
-      view.requestFocus()
     },
     onRelease = { view -> if (vm.activeView === view) vm.activeView = null },
   )
@@ -184,6 +196,9 @@ private fun TabsRow(vm: ShellViewModel) {
 
 @Composable
 private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
+  var showKaliVariants by remember { mutableStateOf(false) }
+  var showEnvironmentBanner by remember { mutableStateOf(true) }
+
   when {
     state is InstallState.Running -> {
       Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
@@ -202,30 +217,66 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
           Text("Install failed", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
           Text(state.message, style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vm.installingDistro != null) Button(onClick = { vm.installingDistro?.let { vm.installLinux(it) } }) { Text("Retry") }
+            if (vm.installingDistro != null) {
+              Button(onClick = { vm.installLinux(vm.installingDistro!!, vm.installingVariant) }) { Text("Retry") }
+            }
             OutlinedButton(onClick = vm::dismissInstallMessage) { Text("Dismiss") }
           }
         }
       }
     }
-    vm.installedDistros.isEmpty() -> {
-      Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+    else -> {
+      if (showEnvironmentBanner) Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Real Linux (proot): tap to install or open", style = MaterialTheme.typography.titleSmall)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("Linux environments", style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Filled.Close, contentDescription = "Close Linux environments panel", modifier = Modifier.clickable { showEnvironmentBanner = false }.padding(6.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Text("Choose a distribution to install or open. You can also launch it by typing its command in the shell.", style = MaterialTheme.typography.bodySmall)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            Distro.values().forEach { d ->
-              val has = d in vm.installedDistros
-              if (has) Button(onClick = { vm.openOrInstall(d) }) { Text("Open ${d.title}") }
-              else OutlinedButton(onClick = { vm.openOrInstall(d) }) { Text("Install ${d.title}") }
+            Distro.values().forEach { distro ->
+              val installed = distro in vm.installedDistros
+              if (distro == Distro.KALI) {
+                OutlinedButton(onClick = { showKaliVariants = true }) {
+                  Text(if (installed) "Kali options" else "Install Kali")
+                }
+              } else if (installed) {
+                Button(onClick = { vm.openOrInstall(distro) }) { Text("Open ${distro.title}") }
+              } else {
+                OutlinedButton(onClick = { vm.openOrInstall(distro) }) { Text("Install ${distro.title}") }
+              }
             }
           }
-          Text(
-            "Ubuntu and Kali use apt; Alpine uses apk. In any tab: pkg install <name>, pkg use <distro>. Kali needs ~2.5 GB free.",
-            style = MaterialTheme.typography.bodySmall,
-          )
+          Text("SA4C command: sa update | sa install <package> | sa use <distro>. Ubuntu/Debian use apt internally; Alpine uses apk.", style = MaterialTheme.typography.bodySmall)
         }
       }
     }
+  }
+
+  if (showKaliVariants) {
+    AlertDialog(
+      onDismissRequest = { showKaliVariants = false },
+      title = { Text("Choose Kali installation") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          KaliRootfsVariant.values().forEach { variant ->
+            OutlinedButton(
+              onClick = {
+                showKaliVariants = false
+                vm.openOrInstall(Distro.KALI, variant)
+              },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              val installed = vm.installer.isInstalled(Distro.KALI, variant)
+              Text("${if (installed) "Open" else "Install"} ${variant.title} • need about ${variant.minFreeMb / 1000} GB free")
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showKaliVariants = false }) { Text("Cancel") }
+      },
+    )
   }
 }
 
@@ -233,22 +284,23 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
 private val commands =
   listOf(
     "sa4c-help",
-    "pkg update",
-    "pkg install python3 git curl",
-    "pkg install nmap",
-    "pkg search ",
-    "pkg use kali",
+    "sa update",
+    "sa install python3 git curl",
+    "sa search ",
+    "sa use kali",
     "kali",
+    "ns",
+    "kali --root",
     "alpine",
     "ubuntu",
-    "apt update && apt install -y metasploit-framework",
+    "sa4c-html index.html",
     "exit",
     "clear",
   )
 
-// With the native bootstrap, `pkg` is Termux's own and Linux distros use `sa4c-pkg`.
+// Native runtime commands use the SA4C package interface.
 private val nativeCommands =
-  listOf("sa4c-help", "pkg update", "pkg list-installed", "pkg search ", "pkg install ", "alpine", "ubuntu", "kali", "sa4c-pkg install nmap", "exit", "clear")
+  listOf("sa4c-help", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "sa4c-html index.html", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable

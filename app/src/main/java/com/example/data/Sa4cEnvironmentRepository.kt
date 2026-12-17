@@ -28,6 +28,7 @@ import com.example.terminal.Ssh2Client
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.Locale
@@ -340,17 +341,17 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     withContext(Dispatchers.IO) {
       val treeUri = Uri.parse(treeUriStr)
       val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.documentId)
-      val dest = File(sharedDir, entry.name)
-      context.contentResolver.openInputStream(docUri)?.use { input ->
-        dest.outputStream().use { output -> input.copyTo(output) }
-      }
-      "~/shared/${entry.name}"
+      val dest = SafImportPathPolicy.destination(sharedDir, entry.name)
+      val input = context.contentResolver.openInputStream(docUri)
+        ?: throw IOException("Unable to open the selected SAF document for import.")
+      input.use { SafImportFileWriter.copy(it, dest) }
+      "~/shared/${dest.name}"
     }
 
   suspend fun exportWorkspaceFileToSaf(treeUriStr: String, relativePath: String): Boolean =
     withContext(Dispatchers.IO) {
-      val src = File(homeDir, relativePath).canonicalFile
-      if (!src.exists() || src.isDirectory) return@withContext false
+      val src = SafExportPathPolicy.source(homeDir, relativePath)
+        ?: return@withContext false
       val treeUri = Uri.parse(treeUriStr)
       val parentDocUri =
         DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
@@ -361,10 +362,11 @@ class Sa4cEnvironmentRepository(private val context: Context) {
           "application/octet-stream",
           src.name,
         ) ?: return@withContext false
-      context.contentResolver.openOutputStream(createdUri)?.use { out ->
-        src.inputStream().use { inp -> inp.copyTo(out) }
-      }
-      true
+      SafExportFileWriter.copy(
+        src,
+        { context.contentResolver.openOutputStream(createdUri) },
+        { DocumentsContract.deleteDocument(context.contentResolver, createdUri) },
+      )
     }
 
   suspend fun setPackageInstalled(packageId: String, installed: Boolean) {
@@ -455,7 +457,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun listWorkspaceFiles(relativeSubPath: String = ""): List<WorkspaceFile> {
     val target =
       if (relativeSubPath.isBlank()) homeDir else File(homeDir, relativeSubPath).canonicalFile
-    if (!target.absolutePath.startsWith(homeDir.canonicalPath) || !target.exists()) {
+    if (!CanonicalPathPolicy.isWithin(homeDir, target) || !target.exists()) {
       return emptyList()
     }
     return (target.listFiles() ?: emptyArray())
@@ -475,7 +477,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun readWorkspaceFile(relativePath: String): String {
     val base = if (relativePath.startsWith("rootfs/")) context.filesDir else homeDir
     val file = File(base, relativePath).canonicalFile
-    if (!file.absolutePath.startsWith(base.canonicalPath) || !file.exists() || file.isDirectory) {
+    if (!CanonicalPathPolicy.isWithin(base, file) || !file.exists() || file.isDirectory) {
       return ""
     }
     return file.readText()
@@ -484,7 +486,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun writeWorkspaceFile(relativePath: String, content: String): Boolean {
     val base = if (relativePath.startsWith("rootfs/")) context.filesDir else homeDir
     val file = File(base, relativePath).canonicalFile
-    if (!file.absolutePath.startsWith(base.canonicalPath)) return false
+    if (!CanonicalPathPolicy.isWithin(base, file)) return false
     file.parentFile?.mkdirs()
     file.writeText(content)
     return true
@@ -492,13 +494,13 @@ class Sa4cEnvironmentRepository(private val context: Context) {
 
   fun createWorkspaceFolder(relativePath: String): Boolean {
     val dir = File(homeDir, relativePath).canonicalFile
-    if (!dir.absolutePath.startsWith(homeDir.canonicalPath)) return false
+    if (!CanonicalPathPolicy.isWithin(homeDir, dir)) return false
     return dir.mkdirs()
   }
 
   fun deleteWorkspaceEntry(relativePath: String): Boolean {
     val target = File(homeDir, relativePath).canonicalFile
-    if (!target.absolutePath.startsWith(homeDir.canonicalPath) || target == homeDir) return false
+    if (!CanonicalPathPolicy.isWithin(homeDir, target) || target == homeDir) return false
     return target.deleteRecursively()
   }
 
@@ -512,8 +514,8 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     val homeCanon = homeDir.canonicalFile
     val filesCanon = context.filesDir.canonicalFile
     return when {
-      target.path.startsWith(homeCanon.path) -> target.path.removePrefix(homeCanon.path).trimStart('/')
-      target.path.startsWith(filesCanon.path) -> target.path.removePrefix(filesCanon.path).trimStart('/')
+      CanonicalPathPolicy.isWithin(homeCanon, target) -> target.path.removePrefix(homeCanon.path).trimStart('/')
+      CanonicalPathPolicy.isWithin(filesCanon, target) -> target.path.removePrefix(filesCanon.path).trimStart('/')
       else -> fileName.trimStart('/')
     }
   }
@@ -690,22 +692,28 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     stdinLines: List<String>?,
   ): List<Pair<String, TerminalLineKind>> {
     return try {
-      val pb = ProcessBuilder("/system/bin/sh", "-c", command)
-      pb.directory(workDir)
-      pb.redirectErrorStream(true)
-      val env = pb.environment()
-      env["HOME"] = homeDir.absolutePath
-      env["PREFIX"] = prefixDir.absolutePath
-      env["PATH"] = "${binDir.absolutePath}:/system/bin:/system/xbin:/vendor/bin"
-      sessionEnvVars.forEach { (k, v) -> env[k] = v }
-      val proc = pb.start()
-      if (stdinLines != null) {
-        proc.outputStream.write((stdinLines.joinToString("\n") + "\n").toByteArray())
+      val environment = buildMap {
+        put("HOME", homeDir.absolutePath)
+        put("PREFIX", prefixDir.absolutePath)
+        put("PATH", "${binDir.absolutePath}:/system/bin:/system/xbin:/vendor/bin")
+        putAll(sessionEnvVars)
       }
-      proc.outputStream.close()
-      val outLines = proc.inputStream.bufferedReader().readLines().map { it to TerminalLineKind.OUTPUT }
-      proc.waitFor()
-      outLines
+      val stdin = stdinLines?.let { (it.joinToString("\n") + "\n").toByteArray() }
+      val result = OneShotShellProcessRunner.run(
+        command = listOf("/system/bin/sh", "-c", command),
+        workDir = workDir,
+        environment = environment,
+        stdin = stdin,
+      )
+      buildList {
+        addAll(result.output.lineSequence().filter { it.isNotEmpty() }.map { it to TerminalLineKind.OUTPUT })
+        if (result.outputTruncated) {
+          add("sh warning: output truncated at ${OneShotShellProcessRunner.DEFAULT_MAX_OUTPUT_BYTES} bytes." to TerminalLineKind.ERROR)
+        }
+        if (result.timedOut) {
+          add("sh error: command timed out after ${OneShotShellProcessRunner.DEFAULT_TIMEOUT_MILLIS} ms." to TerminalLineKind.ERROR)
+        }
+      }
     } catch (e: Exception) {
       listOf("sh error: ${e.message}" to TerminalLineKind.ERROR)
     }
@@ -886,17 +894,19 @@ class Sa4cEnvironmentRepository(private val context: Context) {
             } else {
               CommandResult.Immediate(listOf("Device is standard (unrooted) — running in SA4C user sandbox." to TerminalLineKind.INFO))
             }
-          } else if (RootBridge.isDeviceRooted()) {
-            val (_, lines) = RootBridge.runRootCommand(subCmd, workDir)
-            CommandResult.Immediate(lines)
           } else {
-            val fallback = executeSingleSegment(subCmd, currentEnv, currentWorkingDir, stdinLines)
-            when (fallback) {
-              is CommandResult.Immediate ->
-                fallback.copy(
-                  outputLines = listOf("[unrooted fallback: running in standard mode]" to TerminalLineKind.WARNING) + fallback.outputLines
-                )
-              else -> fallback
+            val (executed, lines) = RootBridge.runRootCommand(subCmd, workDir)
+            if (executed) {
+              CommandResult.Immediate(lines)
+            } else {
+              val fallback = executeSingleSegment(subCmd, currentEnv, currentWorkingDir, stdinLines)
+              when (fallback) {
+                is CommandResult.Immediate ->
+                  fallback.copy(
+                    outputLines = listOf("[root authorization not confirmed: running in standard mode]" to TerminalLineKind.WARNING) + fallback.outputLines
+                  )
+                else -> fallback
+              }
             }
           }
         }
@@ -1315,7 +1325,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
         else -> workingDir.trimStart('/')
       }
     val candidate = if (rel.isEmpty()) envHome else File(envHome, rel).canonicalFile
-    return if (candidate.canonicalPath.startsWith(envHome.canonicalPath) && candidate.exists()) {
+    return if (CanonicalPathPolicy.isWithin(envHome, candidate) && candidate.exists()) {
       candidate
     } else {
       envHome
@@ -1341,7 +1351,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
 
     return if (!nextFile.exists() || !nextFile.isDirectory) {
       CommandResult.Immediate(listOf("cd: no such directory: $target" to TerminalLineKind.ERROR))
-    } else if (!nextFile.canonicalPath.startsWith(envHome.canonicalPath)) {
+    } else if (!CanonicalPathPolicy.isWithin(envHome, nextFile)) {
       CommandResult.Immediate(
         listOf("cd: sandbox boundary reached (staying inside ${env.shortName} home)" to TerminalLineKind.WARNING),
         newWorkingDir = if (env.id.startsWith("win")) "C:\\Users\\${env.promptUser}" else "~",

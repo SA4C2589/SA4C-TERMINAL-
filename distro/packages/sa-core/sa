@@ -1,0 +1,372 @@
+#!/usr/bin/env bash
+# sa — SA4C package manager & developer toolbox.
+# Wraps apt/dpkg with install previews, snapshots/rollback, lockfiles,
+# mirror failover, developer profiles and diagnostics.
+set -o pipefail
+
+SA_VERSION="1.0.0"
+PREFIX="${PREFIX:-@PREFIX@}"
+SA_ETC="${SA_ETC:-$PREFIX/etc/sa}"
+SA_SHARE="${SA_SHARE:-$PREFIX/share/sa}"
+SA_STATE="${SA_STATE:-$PREFIX/var/lib/sa}"
+SA_LIBEXEC="${SA_LIBEXEC:-$PREFIX/libexec/sa}"
+SOURCES_LIST="${SA_SOURCES:-$PREFIX/etc/apt/sources.list}"
+
+SA_SUITE=stable; SA_COMPONENT=main
+AUTO_SNAPSHOT=1; SNAPSHOT_KEEP=10; PREVIEW=1; ASSUME_YES=0
+# shellcheck disable=SC1090
+[[ -f "$SA_ETC/sa.conf" ]] && . "$SA_ETC/sa.conf"
+USER_CONF="${XDG_CONFIG_HOME:-${HOME:-/}/.config}/sa/sa.conf"
+[[ -f "$USER_CONF" ]] && . "$USER_CONF"
+
+if [[ -t 1 ]]; then
+  C_R=$'\e[31m'; C_G=$'\e[32m'; C_Y=$'\e[33m'; C_B=$'\e[1m'; C_0=$'\e[0m'
+else C_R=; C_G=; C_Y=; C_B=; C_0=; fi
+info() { printf '%s\n' "${C_B}==>${C_0} $*"; }
+ok()   { printf '%s\n' " ${C_G}✓${C_0} $*"; }
+warn() { printf '%s\n' " ${C_Y}!${C_0} $*" >&2; }
+bad()  { printf '%s\n' " ${C_R}✗${C_0} $*"; }
+die()  { printf '%s\n' "${C_R}sa:${C_0} $*" >&2; exit 1; }
+
+confirm() {
+  ((ASSUME_YES)) && return 0
+  [[ -t 0 ]] || die "not interactive; re-run with -y"
+  local a; read -r -p "    $1 [Y/n] " a
+  [[ -z $a || $a =~ ^[Yy] ]] || { echo "    aborted."; return 1; }
+}
+
+# ---------- mirrors & apt wrapper -------------------------------------------
+mirror_urls() { grep -Ev '^[[:space:]]*(#|$)' "$SA_ETC/mirrors.list" 2>/dev/null | awk '{print $2}'; }
+current_mirror() { sed -nE 's/^deb (\[[^]]*\] )?([^ ]+).*/\2/p' "$SOURCES_LIST" 2>/dev/null | head -n1; }
+set_mirror() {
+  printf 'deb %s %s %s\n' "$1" "$SA_SUITE" "$SA_COMPONENT" > "$SOURCES_LIST.tmp" \
+    && mv "$SOURCES_LIST.tmp" "$SOURCES_LIST"
+}
+mirror_alive() { curl -fsI --max-time 8 "$1/dists/$SA_SUITE/InRelease" >/dev/null 2>&1; }
+next_mirror() {
+  local cur="$1"; shift
+  local i n=$#; local -a a=("$@")
+  for ((i=0;i<n;i++)); do
+    if [[ "${a[i]}" == "$cur" ]]; then echo "${a[(i+1)%n]}"; return; fi
+  done
+  echo "${a[0]}"
+}
+
+apt_run() {
+  local rc tries=0 cur next
+  local -a urls
+  mapfile -t urls < <(mirror_urls)
+  while :; do
+    apt-get -o Acquire::Retries=2 -o Dpkg::Options::=--force-confold "$@"; rc=$?
+    ((rc == 0)) && return 0
+    case "$1" in update|install|upgrade|dist-upgrade|full-upgrade|download) ;; *) return $rc ;; esac
+    ((${#urls[@]} > 1 && tries < ${#urls[@]} - 1)) || return $rc
+    cur="$(current_mirror)"
+    mirror_alive "$cur" && return $rc          # not a network problem
+    next="$(next_mirror "$cur" "${urls[@]}")"
+    warn "mirror unreachable: $cur -> switching to $next"
+    set_mirror "$next"; tries=$((tries+1))
+    apt-get -o Acquire::Retries=1 update >/dev/null 2>&1
+  done
+}
+
+ensure_lists() {
+  if ! find "$PREFIX/var/lib/apt/lists" -maxdepth 1 -name '*Packages*' -mtime -7 2>/dev/null | grep -q .; then
+    info "package lists are stale — updating"
+    apt_run update || warn "update failed; continuing with cached lists"
+  fi
+}
+
+# ---------- snapshots & lockfiles -------------------------------------------
+installed_list() {
+  dpkg-query -W -f='${db:Status-Abbrev}\t${Package}=${Version}\n' 2>/dev/null \
+    | awk -F'\t' '$1 ~ /^ii/ {print $2}' | sort
+}
+snapshot_create() {
+  local out="$SA_STATE/snapshots/$1.snap"
+  mkdir -p "$SA_STATE/snapshots"; installed_list > "$out"; echo "$out"
+}
+prune_snapshots() {
+  ls -1t "$SA_STATE"/snapshots/auto-*.snap 2>/dev/null | tail -n +$((SNAPSHOT_KEEP+1)) | xargs -r rm -f
+}
+auto_snapshot() {
+  ((AUTO_SNAPSHOT)) || return 0
+  snapshot_create "auto-$(date +%Y%m%d-%H%M%S)" >/dev/null && prune_snapshots
+}
+snapshot_apply() {
+  local file="$1" to_inst to_rem
+  [[ -f $file ]] || die "no such snapshot/lockfile: $file"
+  mapfile -t to_inst < <(comm -13 <(installed_list) <(sort "$file"))
+  mapfile -t to_rem  < <(comm -23 <(installed_list | cut -d= -f1 | sort -u) <(cut -d= -f1 "$file" | sort -u))
+  info "plan: ${#to_inst[@]} to install/change, ${#to_rem[@]} to remove"
+  printf '    + %s\n' "${to_inst[@]:0:20}"; printf '    - %s\n' "${to_rem[@]:0:20}"
+  ((${#to_inst[@]} + ${#to_rem[@]})) || { ok "already matches"; return 0; }
+  confirm "Apply?" || return 1
+  ((${#to_rem[@]}))  && { apt_run remove -y "${to_rem[@]}" || return 1; }
+  ((${#to_inst[@]})) && { apt_run install -y --allow-downgrades "${to_inst[@]}" || return 1; }
+  ok "done"
+}
+
+# ---------- preview ---------------------------------------------------------
+# returns 0 = proceed, 2 = nothing to do, 1 = abort/fail
+preview() {
+  local sim inst rem dl disk
+  sim="$(apt-get -s "$@" 2>&1)" || { printf '%s\n' "$sim" | tail -n 8 >&2; return 1; }
+  inst="$(grep -c '^Inst ' <<<"$sim")"; rem="$(grep -c '^Remv ' <<<"$sim")"
+  ((inst + rem == 0)) && { ok "nothing to do"; return 2; }
+  ((PREVIEW)) || return 0
+  dl="$(apt-get --print-uris -y "$@" 2>/dev/null | awk -v q="'" 'index($0,q)==1 {s+=$3} END {printf "%.1f", s/1048576}')"
+  disk="$(grep -E 'additional disk space|disk space will be freed' <<<"$sim" | sed 's/^After this operation, //')"
+  info "plan: $inst to install/upgrade, $rem to remove, ~${dl:-0} MB download"
+  [[ -n $disk ]] && echo "    $disk"
+  grep -E '^(Inst|Remv) ' <<<"$sim" | awk '{print "    " $1 " " $2}' | head -n 25
+  ((inst + rem > 25)) && echo "    ... and $((inst + rem - 25)) more"
+  confirm "Proceed?" || return 1
+}
+run_planned() {   # run_planned <apt-get args...>
+  preview "$@"; case $? in 0) ;; 2) return 0 ;; *) return 1 ;; esac
+  auto_snapshot
+  apt_run "$1" -y "${@:2}"
+}
+
+# ---------- profiles --------------------------------------------------------
+profile_expand() {
+  local f="$SA_SHARE/profiles/$1.list" line
+  [[ -f $f ]] || die "unknown profile: $1 (see: sa profile list)"
+  while read -r line; do
+    line="${line%%#*}"; read -r line <<<"$line"
+    [[ -z $line ]] && continue
+    if [[ $line == @* ]]; then profile_expand "${line#@}"; else echo "$line"; fi
+  done < "$f"
+}
+cmd_profile() {
+  local sub="${1:-list}"; shift || true
+  case "$sub" in
+    list)
+      for f in "$SA_SHARE"/profiles/*.list; do
+        [[ -e $f ]] || continue
+        printf '  %-10s %s\n' "$(basename "$f" .list)" "$(sed -n 's/^#: *//p' "$f" | head -n1)"
+      done ;;
+    show) [[ -n ${1:-} ]] || die "usage: sa profile show <name>"; profile_expand "$1" | awk '!s[$0]++' ;;
+    install)
+      [[ -n ${1:-} ]] || die "usage: sa profile install <name>"
+      ensure_lists
+      local p ok_pkgs=() miss=()
+      while read -r p; do
+        if apt-cache show "$p" >/dev/null 2>&1; then ok_pkgs+=("$p"); else miss+=("$p"); fi
+      done < <(profile_expand "$1" | awk '!s[$0]++')
+      ((${#miss[@]})) && warn "not in repo yet (skipped): ${miss[*]}"
+      ((${#ok_pkgs[@]})) || die "nothing installable in profile '$1'"
+      run_planned install "${ok_pkgs[@]}" ;;
+    *) die "usage: sa profile [list|show|install] <name>" ;;
+  esac
+}
+
+# ---------- commands --------------------------------------------------------
+cmd_install() {
+  (($#)) || die "usage: sa install <package>..."
+  ensure_lists
+  local p name missing=()
+  for p in "$@"; do
+    name="${p%%[=/]*}"
+    apt-cache show "$name" >/dev/null 2>&1 || missing+=("$name")
+  done
+  if ((${#missing[@]})); then
+    bad "not found: ${missing[*]}"
+    for p in "${missing[@]}"; do
+      local s; s="$(apt-cache search --names-only "$p" 2>/dev/null | head -n 3)"
+      [[ -n $s ]] && { echo "    did you mean:"; sed 's/^/      /' <<<"$s"; }
+    done
+    return 1
+  fi
+  run_planned install "$@"
+}
+cmd_remove()  { (($#)) || die "usage: sa remove <package>..."; run_planned remove "$@"; }
+cmd_purge()   { (($#)) || die "usage: sa purge <package>...";  run_planned purge  "$@"; }
+cmd_update()  { info "updating package lists"; apt_run update; }
+cmd_upgrade() { cmd_update || return 1; run_planned upgrade; }
+cmd_full_upgrade() { cmd_update || return 1; run_planned dist-upgrade; }
+cmd_search()  { (($#)) || die "usage: sa search <term>"; ensure_lists; apt-cache search "$@"; }
+cmd_info()    { (($#)) || die "usage: sa info <package>"; apt-cache show "$1"; }
+cmd_list() {
+  if [[ ${1:-} == --all ]]; then apt-cache pkgnames | sort
+  else dpkg-query -W -f='${Package}\t${Version}\n' | column -t 2>/dev/null || dpkg-query -W; fi
+}
+cmd_files()   { (($#)) || die "usage: sa files <package>"; dpkg -L "$1"; }
+cmd_which()   { (($#)) || die "usage: sa which <command>"; local b; b="$(command -v "$1")" || die "$1 not found"; dpkg -S "$(readlink -f "$b")" 2>/dev/null || echo "$b (not owned by a package)"; }
+cmd_deps()    { (($#)) || die "usage: sa deps <package>"; apt-cache depends "$1"; }
+cmd_rdeps()   { (($#)) || die "usage: sa rdeps <package>"; apt-cache rdepends --installed "$1"; }
+cmd_clean()   { apt-get clean; apt_run autoremove -y; ok "cache cleaned"; }
+cmd_history() { tail -n "${1:-40}" "$PREFIX/var/log/dpkg.log" 2>/dev/null || echo "no history yet"; }
+
+cmd_snapshot() {
+  case "${1:-list}" in
+    create) shift; local f; f="$(snapshot_create "${1:-manual-$(date +%Y%m%d-%H%M%S)}")"; ok "saved $f" ;;
+    list)   ls -1t "$SA_STATE/snapshots" 2>/dev/null | sed 's/\.snap$//' || true ;;
+    rollback) shift; [[ -n ${1:-} ]] || die "usage: sa snapshot rollback <name>"
+              snapshot_apply "$SA_STATE/snapshots/$1.snap" ;;
+    *) die "usage: sa snapshot [create [name]|list|rollback <name>]" ;;
+  esac
+}
+cmd_rollback() {
+  local last; last="$(ls -1t "$SA_STATE/snapshots" 2>/dev/null | head -n1)"
+  [[ -n $last ]] || die "no snapshots yet"
+  info "rolling back to ${last%.snap}"; snapshot_apply "$SA_STATE/snapshots/$last"
+}
+cmd_lock() {
+  case "${1:-create}" in
+    create) installed_list > "${2:-sa.lock}"; ok "wrote ${2:-sa.lock} ($(wc -l < "${2:-sa.lock}") packages)" ;;
+    apply)  snapshot_apply "${2:-sa.lock}" ;;
+    *) die "usage: sa lock [create|apply] [file]" ;;
+  esac
+}
+
+cmd_mirrors() {
+  local sub="${1:-list}"; shift || true
+  case "$sub" in
+    list)
+      local cur; cur="$(current_mirror)"
+      while read -r name url; do
+        [[ -z $name || $name == \#* ]] && continue
+        printf ' %s %-12s %s\n' "$([[ $url == "$cur" ]] && echo '*' || echo ' ')" "$name" "$url"
+      done < "$SA_ETC/mirrors.list" ;;
+    set)
+      [[ -n ${1:-} ]] || die "usage: sa mirrors set <name|url>"
+      local url; url="$(awk -v n="$1" '$1==n {print $2}' "$SA_ETC/mirrors.list")"
+      [[ -n $url ]] || url="$1"
+      set_mirror "$url"; ok "mirror: $url"; apt_run update ;;
+    add)
+      [[ -n ${2:-} ]] || die "usage: sa mirrors add <name> <url>"
+      mkdir -p "$SA_ETC"; echo "$1 $2" >> "$SA_ETC/mirrors.list"; ok "added $1" ;;
+    fastest|test)
+      local best="" bt=999 name url t
+      info "testing mirrors"
+      while read -r name url; do
+        [[ -z $name || $name == \#* ]] && continue
+        t="$(curl -fso /dev/null -w '%{time_total}' --max-time 8 "$url/dists/$SA_SUITE/InRelease" 2>/dev/null)" || { bad "$name unreachable"; continue; }
+        printf '    %-12s %ss\n' "$name" "$t"
+        if awk -v a="$t" -v b="$bt" 'BEGIN{exit !(a<b)}'; then bt="$t"; best="$url"; fi
+      done < "$SA_ETC/mirrors.list"
+      [[ -n $best ]] || die "no reachable mirror"
+      if [[ $sub == fastest ]]; then set_mirror "$best"; ok "using $best"; apt_run update; fi ;;
+    *) die "usage: sa mirrors [list|set|add|test|fastest]" ;;
+  esac
+}
+
+# ---------- doctor / verify -------------------------------------------------
+t_have_tools() { local c; for c in apt-get dpkg curl gpgv jq; do command -v "$c" >/dev/null || return 1; done; }
+t_sources()    { [[ -n "$(current_mirror)" ]]; }
+t_keyring()    { ls "$PREFIX"/etc/apt/trusted.gpg.d/*.gpg >/dev/null 2>&1; }
+t_repo()       { mirror_alive "$(current_mirror)"; }
+t_audit()      { [[ -z "$(dpkg --audit 2>&1)" ]]; }
+t_space()      { df -Pk "$PREFIX" | awk 'NR==2 {exit !($4 > 512000)}'; }
+t_path()       { case ":$PATH:" in *":$PREFIX/bin:"*) return 0 ;; *) return 1 ;; esac; }
+cmd_doctor() {
+  local fix=0 fails=0
+  [[ ${1:-} == --fix ]] && fix=1
+  chk() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else bad "$d"; fails=$((fails+1)); fi; }
+  info "SA4C doctor  (sa $SA_VERSION, arch $(uname -m))"
+  chk "prefix exists: $PREFIX"                   test -d "$PREFIX"
+  chk "home directory writable"                  test -w "${HOME:-/}"
+  chk "core tools present (apt dpkg curl gpgv jq)" t_have_tools
+  chk "PATH contains \$PREFIX/bin"               t_path
+  chk "apt source configured"                    t_sources
+  chk "repository signing key installed"         t_keyring
+  chk "repository reachable ($(current_mirror))" t_repo
+  chk "no half-installed packages"               t_audit
+  chk "at least 500 MB free"                     t_space
+  [[ -d "${HOME:-/}/storage" ]] && ok "shared storage linked" || warn "shared storage not linked (optional)"
+  if ((fails && fix)); then
+    info "attempting repairs"
+    dpkg --configure -a; apt-get -f install -y; apt_run update
+  fi
+  ((fails)) && { echo; warn "$fails problem(s)${fix:+}. Try: sa doctor --fix"; return 1; }
+  echo; ok "everything looks healthy"
+}
+cmd_verify() {
+  info "verifying installed package files"
+  local out; out="$(dpkg --verify 2>&1)"
+  if [[ -z $out ]]; then ok "all package files intact"
+  else printf '%s\n' "$out" | head -n 50; warn "differences found (edited config files are normal)"; return 1; fi
+}
+cmd_self_update() { apt_run update && apt_run install --only-upgrade -y sa-core sa-keyring; }
+
+cmd_edit() {
+  command -v sae >/dev/null 2>&1 || die "sae not installed. Run: sa install sa-editor"
+  exec sae "$@"
+}
+
+cmd_ask() {
+  [[ -x $SA_LIBEXEC/sa-ai ]] || die "sa-ai helper missing (reinstall sa-core)"
+  exec "$SA_LIBEXEC/sa-ai" "$@"
+}
+
+usage() {
+cat <<HELP
+${C_B}sa${C_0} $SA_VERSION — SA4C package manager & developer toolbox
+
+${C_B}Packages${C_0}
+  sa install <pkg>...      install (with plan preview, auto-snapshot)
+  sa remove|purge <pkg>... remove packages
+  sa update | upgrade | full-upgrade
+  sa search <term>         sa info <pkg>      sa list [--all]
+  sa files <pkg>           sa which <cmd>     sa deps|rdeps <pkg>
+  sa clean                 sa history [n]
+${C_B}Safety${C_0}
+  sa snapshot [create|list|rollback <name>]    sa rollback   (undo last change)
+  sa lock [create|apply] [file]                (reproducible environments)
+  sa verify                                    (check installed files)
+${C_B}Environments${C_0}
+  sa profile list | show <n> | install <n>     (web, python, rust, android, ai, net, full)
+${C_B}Network${C_0}
+  sa mirrors [list|set|add|test|fastest]
+${C_B}Health & tools${C_0}
+  sa doctor [--fix]        sa self-update     sa ask "question"   (AI helper)
+  sa edit [file...]        open SA Editor (sae)  — Ctrl+K inside for the command palette
+
+Flags: -y/--yes  --no-preview  --no-snapshot
+HELP
+}
+
+# ---------- main ------------------------------------------------------------
+args=()
+for a in "$@"; do
+  case "$a" in
+    -y|--yes) ASSUME_YES=1 ;;
+    --no-preview) PREVIEW=0 ;;
+    --no-snapshot) AUTO_SNAPSHOT=0 ;;
+    *) args+=("$a") ;;
+  esac
+done
+set -- "${args[@]}"
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  install|add|i)       cmd_install "$@" ;;
+  remove|rm|uninstall) cmd_remove "$@" ;;
+  purge)               cmd_purge "$@" ;;
+  update)              cmd_update ;;
+  upgrade)             cmd_upgrade ;;
+  full-upgrade)        cmd_full_upgrade ;;
+  search|s)            cmd_search "$@" ;;
+  info|show)           cmd_info "$@" ;;
+  list|ls)             cmd_list "$@" ;;
+  files)               cmd_files "$@" ;;
+  which)               cmd_which "$@" ;;
+  deps)                cmd_deps "$@" ;;
+  rdeps)               cmd_rdeps "$@" ;;
+  clean)               cmd_clean ;;
+  history)             cmd_history "$@" ;;
+  snapshot)            cmd_snapshot "$@" ;;
+  rollback)            cmd_rollback ;;
+  lock)                cmd_lock "$@" ;;
+  verify)              cmd_verify ;;
+  profile|profiles)    cmd_profile "$@" ;;
+  mirrors|mirror)      cmd_mirrors "$@" ;;
+  doctor)              cmd_doctor "$@" ;;
+  self-update)         cmd_self_update ;;
+  ask)                 cmd_ask "$@" ;;
+  edit|e)              cmd_edit "$@" ;;
+  version|--version)   echo "sa $SA_VERSION" ;;
+  help|-h|--help)      usage ;;
+  *) echo "sa: unknown command '$cmd'" >&2; usage >&2; exit 1 ;;
+esac

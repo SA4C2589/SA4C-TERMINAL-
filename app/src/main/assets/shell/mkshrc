@@ -6,8 +6,9 @@ PS1='$(if [ "$PWD" = "$HOME" ]; then echo "~"; else echo "${PWD##*/}"; fi) $ '
 alias ll='ls -la'
 alias la='ls -A'
 alias ..='cd ..'
-alias update='pkg update'
-alias upgrade='pkg upgrade'
+alias update='sa update'
+alias upgrade='sa upgrade'
+alias pkg='sa'
 
 if [ -z "$SA4C_MOTD_SHOWN" ]; then
   export SA4C_MOTD_SHOWN=1
@@ -17,8 +18,8 @@ if [ -z "$SA4C_MOTD_SHOWN" ]; then
     [ -f "$(dirname "$SA4C_PREFIX")/distro/$d/.sa4c-installed" ] && found="$found $d"
   done
   if [ -n "$found" ]; then
-    echo "Installed Linux:$found   (type the name to enter, e.g. 'ubuntu')   pkg install <name>"
+    echo "Installed Linux:$found   (type the name to enter, e.g. 'ubuntu')   sa install <name>"
   else
-    echo "Tap Alpine / Ubuntu / Kali above to install a real Linux (pkg, apt, apk)."
+    echo "Tap Alpine / Ubuntu / Kali above to install a real Linux (sa, apt, apk)."
   fi
 fi

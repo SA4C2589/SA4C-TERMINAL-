@@ -1,0 +1,218 @@
+name: Distro build (SA4C bootstrap + signed apt repo)
+
+# Manual trigger only (dispatch via UI or API). A full 'base' build takes hours of runner time,
+# so it is NEVER started automatically. This is NOT the APK build.
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "base = bootstrap packages, dev = developer packages, all = both"
+        default: base
+        type: choice
+        options: [base, dev, all]
+      publish:
+        description: "branch = push to branch 'distro-pub' (no settings needed) | pages | r2 | none"
+        default: branch
+        type: choice
+        options: [branch, pages, r2, none]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sa4c-distro-build
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: distro
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Load config
+        run: |
+          set -a; source config/sa4c.conf; set +a
+          { echo "ARCHS=$ARCHS"; echo "APP_PACKAGE=$APP_PACKAGE"; echo "BOOTSTRAP_EXTRA=$BOOTSTRAP_EXTRA"; } >> "$GITHUB_ENV"
+
+      # TEMPORARY dev mode: if no signing keys exist yet, CI creates them and commits them to this
+      # branch (new files only). Not secret! See distro/docs/SECURITY-LATER.md for the hardening TODO.
+      - name: Ensure signing keys (zero manual setup)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          EC_SECRET: ${{ secrets.BOOTSTRAP_EC_PRIVATE_KEY }}
+        run: |
+          if [ -n "$GPG_PRIVATE_KEY" ] && [ -n "$EC_SECRET" ]; then
+            [ -f packages/sa-keyring/sa4c.gpg ] || { echo "secrets set but packages/sa-keyring/sa4c.gpg missing"; exit 1; }
+            echo "using signing keys from repository secrets"; exit 0
+          fi
+          if [ ! -f keys/dev/gpg-private.asc ]; then
+            bash scripts/gen-keys.sh --dev
+            cd "$GITHUB_WORKSPACE"
+            git config user.name "sa4c-distro-bot"; git config user.email "sa4c-distro-bot@users.noreply.github.com"
+            git add distro/keys/dev distro/keys/bootstrap-ec-pub.pem distro/packages/sa-keyring/sa4c.gpg
+            git commit -m "distro: generate temporary dev signing keys"
+            for i in 1 2 3; do
+              git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:refs/heads/$GITHUB_REF_NAME" && break
+              sleep 5
+            done
+          fi
+
+      - name: Fetch termux-packages
+        run: git clone --depth 1 https://github.com/termux/termux-packages.git termux-packages
+
+      - name: Rebrand + inject SA4C packages
+        run: bash scripts/prepare.sh termux-packages
+
+      - name: Build packages (Docker)
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: |
+          sudo chown -R 1001:1001 termux-packages
+          docker pull ghcr.io/termux/package-builder:latest
+          docker run --rm \
+            -e PHASE -e ARCHS \
+            -v "$PWD/termux-packages:/home/builder/termux-packages" \
+            -v "$PWD/scripts:/sa-scripts:ro" -v "$PWD/config:/sa-config:ro" \
+            -w /home/builder/termux-packages \
+            ghcr.io/termux/package-builder:latest bash /sa-scripts/build-in-container.sh
+
+      - name: Add new debs to rolling release pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pool >/dev/null 2>&1 || gh release create pool --title "package pool" --notes "Rolling pool of built .deb files (used by the apt repo)."
+          find termux-packages/output -name '*.deb' -print0 | xargs -0 -r -n 20 gh release upload pool --clobber
+
+      - name: Download full pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pool-existing
+          gh release download pool --pattern '*.deb' --dir pool-existing || true
+          ls pool-existing | wc -l
+
+      - name: Install repo tooling
+        run: sudo apt-get update && sudo apt-get install -y apt-utils zip xz-utils
+
+      - name: Import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID_SECRET: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            echo "GPG_KEY_ID=$GPG_KEY_ID_SECRET" >> "$GITHUB_ENV"
+          else
+            gpg --batch --import keys/dev/gpg-private.asc
+            echo "GPG_KEY_ID=$(cat keys/dev/gpg-key-id.txt)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed apt repo
+        run: bash scripts/make-repo.sh public/repo pool-existing termux-packages/output
+
+      - name: Generate bootstrap zips
+        run: |
+          set -a; source config/sa4c.conf; set +a
+          mkdir -p public/bootstrap
+          cd termux-packages
+          for arch in $ARCHS; do
+            ./scripts/generate-bootstraps.sh \
+              --architectures "$arch" \
+              --repository "file://$GITHUB_WORKSPACE/distro/public/repo" \
+              --add "$BOOTSTRAP_EXTRA"
+          done
+          mv bootstrap-*.zip "$GITHUB_WORKSPACE/distro/public/bootstrap/"
+
+      - name: Verify bootstrap contents (proot, apt, bash, sa, sae must be inside)
+        run: |
+          for z in public/bootstrap/bootstrap-*.zip; do
+            for f in proot apt bash sa sae; do
+              if unzip -Z1 "$z" | grep -qx "bin/$f" || unzip -p "$z" SYMLINKS.txt 2>/dev/null | grep -q "bin/$f"; then
+                echo "ok: $z has bin/$f"
+              else
+                echo "MISSING bin/$f in $z"; exit 1
+              fi
+            done
+          done
+
+      - name: Sign bootstrap manifest
+        env:
+          EC_SECRET: ${{ secrets.BOOTSTRAP_EC_PRIVATE_KEY }}
+        run: |
+          if [ -n "$EC_SECRET" ]; then
+            umask 077; echo "$EC_SECRET" > "$RUNNER_TEMP/ec.pem"; export BOOTSTRAP_EC_KEY_FILE="$RUNNER_TEMP/ec.pem"
+          else
+            export BOOTSTRAP_EC_KEY_FILE="$PWD/keys/dev/bootstrap-ec.pem"
+          fi
+          bash scripts/sign-bootstrap.sh public/bootstrap
+          rm -f "$RUNNER_TEMP/ec.pem"
+
+      - name: Assemble site
+        run: |
+          cp -r site/* public/
+          cp keys/bootstrap-ec-pub.pem public/ 2>/dev/null || true
+          cp packages/sa-keyring/sa4c.gpg public/sa4c.gpg
+          du -sh public public/*
+          big="$(find public -type f -size +95M)"
+          if [ -n "$big" ]; then echo "files over 95 MB cannot be hosted on a git branch (use publish=r2):"; echo "$big"; [ "${{ inputs.publish }}" = "branch" ] && exit 1; fi
+
+      - name: Publish to branch 'distro-pub' (no repo settings needed)
+        if: inputs.publish == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd public
+          git init -q -b distro-pub
+          git config user.name "sa4c-distro-bot"; git config user.email "sa4c-distro-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "distro publish ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" distro-pub:distro-pub
+          echo "published: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/distro-pub/"
+
+      - name: Upload site for GitHub Pages
+        if: inputs.publish == 'pages'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: distro/public
+
+      - name: Publish to Cloudflare R2 (S3 API)
+        if: inputs.publish == 'r2'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws s3 sync public "s3://${{ secrets.R2_BUCKET }}" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+
+      - name: Keep bootstrap as build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootstrap
+          path: distro/public/bootstrap
+
+  deploy-pages:
+    needs: build
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -16,8 +16,9 @@ android {
     applicationId = "com.sa4c.liton"
     minSdk = 24
     // Targets API 28 on purpose: Android 10+ forbids executing downloaded binaries (proot, Alpine
-    // userland) from app storage for apps that target API 29 or newer. Same approach as Termux.
+    // userland) from app storage for apps that target API 29 or newer. Required for the bundled Linux userland.
     targetSdk = 28
+    buildConfigField("String", "SA4C_BOOTSTRAP_BASE_URL", "\"https://github.com/SA4C2589/SA4C-TERMINAL-/releases/download/apt-aarch64\"")
     versionCode = 1
     versionName = "1.0.0"
 
@@ -67,6 +68,9 @@ android {
     abortOnError = false
     checkReleaseBuilds = false
   }
+  // Package the repository tools tree as Android assets (registry/ and tool entrypoints).
+  sourceSets.getByName("main").assets.srcDir("../tools")
+
   buildFeatures {
     compose = true
     buildConfig = true
@@ -137,6 +141,9 @@ dependencies {
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
+  // Optional user-authorized Shizuku/Sui Binder integration; no privileged operation is invoked here.
+  implementation(libs.shizuku.api)
+  implementation(libs.shizuku.provider)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

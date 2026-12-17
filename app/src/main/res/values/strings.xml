@@ -6,6 +6,8 @@
     <string name="nav_desktop">Desktop</string>
     <string name="nav_systems">Systems</string>
     <string name="nav_workspace">Workspace</string>
+    <string name="nav_permissions">Permissions</string>
+    <string name="nav_environments">Linux</string>
     <string name="service_channel_name">SA4C Background Sessions</string>
     <string name="service_notification_title">SA4C-TERMINAL Active</string>
 </resources>

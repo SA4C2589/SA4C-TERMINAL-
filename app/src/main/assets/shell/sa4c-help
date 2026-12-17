@@ -1,19 +1,26 @@
 #!/system/bin/sh
 cat <<'EOF'
 SA4C-TERMINAL quick help
-  alpine | ubuntu | debian | kali     enter an installed Linux
-  pkg install|update|search|...       packages (pkg use <distro> switches apk/apt target)
-  sa4c-vm                             virtual machine with real root, systemd, Docker (needs Debian)
-  sa4c-backup <distro> [file]         save a Linux to a .tar.gz      sa4c-restore <distro> <file>
-  termux-setup-storage                access phone storage (~/storage, /sdcard inside Linux)
-  termux-clipboard-get|set, termux-toast, termux-vibrate, termux-notification,
-  termux-battery-status, termux-open <file|url>, termux-wake-lock|unlock
-  termux-torch on|off, termux-share <text>
-  ~/.shortcuts/*                      scripts listed under the RUN key      THEME key: colour themes
-  sa4c-tasker enable                  let Tasker run scripts from ~/.tasker
-  ~/.sa4c/boot/*.sh                   scripts run after the phone boots (make them executable)
-  inside a Linux: sa4c-desktop        XFCE desktop over VNC (connect a VNC app to 127.0.0.1:5901)
-Android may kill background processes. Tap KEEP in the Shell tab (battery exemption + wake lock).
-On Android 12+ you can also run once from a PC:
-  adb shell device_config put activity_manager max_phantom_processes 2147483647
+  alpine | ubuntu | debian | kali     enter an installed Linux environment
+  ns                                  quick shortcut to open Kali
+  kali --root                         open a PRoot simulated-root session (not Android root)
+  sa use <distro>                     choose package target
+  sa update | upgrade                 refresh or upgrade the selected Linux environment
+  sa install <package>                install a package in the selected environment
+  sa search <text>                    search packages in the selected environment
+  sa4c-setup-storage                  link permitted phone storage into ~/storage
+  sa4c-clipboard-get|set              read or write the clipboard
+  sa4c-toast, sa4c-vibrate             phone feedback helpers
+  sa4c-notification, sa4c-battery-status
+  sa4c-open <file|url>, sa4c-open-url <url>
+  sa4c-html <file.html>               preview a local HTML file in SA4C
+  sa4c-wake-lock | sa4c-wake-unlock   manage background wake lock
+  sa4c-torch on|off, sa4c-share <text>
+  sa4c-info                            show device/app information
+  ~/.shortcuts/*                      scripts listed under the RUN key
+  sa4c-backup <distro> [file]          save a Linux environment
+  sa4c-restore <distro> <file>         restore a Linux environment
+  inside Linux: sa4c-desktop           optional desktop over VNC
+Android may stop background processes. Use KEEP in the Shell tab to request background support.
+PRoot root mode is simulated and cannot grant Android device root.
 EOF

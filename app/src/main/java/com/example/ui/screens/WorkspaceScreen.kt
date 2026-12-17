@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import java.io.File
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.SafEntry
+import com.example.shell.HtmlPreviewActivity
 import com.example.model.DeviceTelemetry
 import com.example.model.WorkspaceFile
 import com.example.ui.theme.AmberRoot
@@ -138,6 +141,18 @@ fun WorkspaceScreen(
           )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (editingFilePath.endsWith(".html", ignoreCase = true) || editingFilePath.endsWith(".htm", ignoreCase = true)) {
+            IconButton(onClick = {
+              onSaveFile()
+              val htmlFile = File(File(context.filesDir, "home"), editingFilePath)
+              context.startActivity(
+                Intent(context, HtmlPreviewActivity::class.java)
+                  .putExtra(HtmlPreviewActivity.EXTRA_FILE_PATH, htmlFile.absolutePath)
+              )
+            }) {
+              Icon(Icons.Default.Visibility, contentDescription = "Preview HTML", tint = CyberCyan)
+            }
+          }
           if (editingFilePath.endsWith(".sh") || editingFilePath.endsWith(".py")) {
             IconButton(
               onClick = {
@@ -315,46 +330,6 @@ fun WorkspaceScreen(
       }
     }
 
-    // GitHub Actions CI APK Pipeline Card
-    item {
-      Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, PhosphorEmerald.copy(alpha = 0.45f)),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(14.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = PhosphorEmerald.copy(alpha = 0.16f),
-            modifier = Modifier.size(40.dp),
-          ) {
-            Icon(
-              Icons.Default.Build,
-              contentDescription = null,
-              tint = PhosphorEmerald,
-              modifier = Modifier.padding(8.dp),
-            )
-          }
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = "GitHub Actions APK Builder Ready",
-              style = MaterialTheme.typography.titleSmall,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-              text = "Workflow: .github/workflows/build-apk.yml builds SA4C-TERMINAL-debug.apk & release APK on every push.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-      }
-    }
-
     // File Explorer Header
     item {
       Row(
@@ -418,8 +393,8 @@ fun WorkspaceScreen(
               imageVector = if (file.isDirectory) Icons.Default.Folder else Icons.Default.Description,
               contentDescription = null,
               tint =
-                if (file.isDirectory) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.primary,
+                if (file.isDirectory) AmberRoot
+                else CyberCyan,
             )
             Column {
               Text(
@@ -537,7 +512,7 @@ fun WorkspaceScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text("Show Termux Extra Keys Bar", style = MaterialTheme.typography.bodyMedium)
+            Text("Show SA4C Extra Keys Bar", style = MaterialTheme.typography.bodyMedium)
             Switch(checked = showExtraKeys, onCheckedChange = onToggleExtraKeys)
           }
           Column {

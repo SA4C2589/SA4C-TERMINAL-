@@ -119,6 +119,17 @@ class AndroidApiBackend(
       false
     }
 
+  override fun previewHtml(target: String): Boolean {
+    val file = HtmlPreviewPolicy.resolve(ctx.filesDir, target) ?: return false
+    return onMain(false) {
+      val intent = Intent(ctx, HtmlPreviewActivity::class.java)
+        .putExtra(HtmlPreviewActivity.EXTRA_FILE_PATH, file.absolutePath)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      ctx.startActivity(intent)
+      true
+    }
+  }
+
   override fun wakeLock(on: Boolean) = onWakeLock(on)
 
   override fun torch(on: Boolean): Boolean =

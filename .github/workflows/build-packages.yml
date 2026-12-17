@@ -1,8 +1,13 @@
-name: Build native Termux packages
+name: Build SA4C native runtime packages
 
-# Builds termux-packages for this app's package name and publishes an apt repository in the
+# Builds the upstream package sources for this app's package name and publishes an apt repository in the
 # release "apt-aarch64". Empty "packages" builds the base bootstrap; do that first.
 on:
+  push:
+    branches:
+      - second-edition
+    paths:
+      - .github/workflows/build-packages.yml
   workflow_dispatch:
     inputs:
       packages:
@@ -12,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: apt-repo
@@ -45,6 +51,11 @@ jobs:
           OPTIONAL=" ed debianutils dos2unix inetutils lsof nano net-tools patch unzip termux-services tsu "
           sed -i "s#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || return \$?#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || { case \"$OPTIONAL\" in *\" \$package_name \"*) echo \"::warning::skipped optional package \$package_name\" ;; *) return 1 ;; esac; }#" scripts/build-bootstraps.sh
           grep -q "skipped optional package" scripts/build-bootstraps.sh
+          # This upstream cleanup references an unset per-arch path in this revision; with
+          # an empty variable, the wildcard expands to /* and attempts to delete the container root.
+          # -f is already forwarded to every build-package.sh invocation, so remove only this unsafe cleanup.
+          sed -i '\|rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH"/\*|d' scripts/build-bootstraps.sh
+          ! grep -qF 'rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH"/*' scripts/build-bootstraps.sh
           # The container's AppArmor profile only lets it write under output/, so the finished
           # bootstrap zip must go there (moving it to the repository root is "Permission denied").
           sed -i 's|"$TERMUX_PACKAGES_DIRECTORY/"$|"$TERMUX_PACKAGES_DIRECTORY/output/"|' scripts/build-bootstraps.sh
@@ -84,8 +95,10 @@ jobs:
           path: |
             tp/output
             tp/.state
-          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-
+            progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
 
       # The host reads and writes the archive and pipes it through docker: the container may not.
       - name: Unpack progress into the build container
@@ -116,6 +129,63 @@ jobs:
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
           fi
 
+      - name: Rebrand app-private paths in bootstrap text payloads
+        if: ${{ inputs.packages == '' }}
+        working-directory: tp
+        run: |
+          python3 - <<'PY'
+          import os, tempfile, zipfile
+          archive = "output/bootstrap-aarch64.zip"
+          replacements = {
+              b"/data/data/com.termux": b"/data/data/com.sa4c.liton",
+              b"/data/user/0/com.termux": b"/data/user/0/com.sa4c.liton",
+          }
+          fd, tmp = tempfile.mkstemp(suffix=".zip", dir="output")
+          os.close(fd)
+          changed = 0
+          try:
+              with zipfile.ZipFile(archive, "r") as src, zipfile.ZipFile(tmp, "w") as dst:
+                  for info in src.infolist():
+                      # Read this exact ZIP entry; archives may contain duplicate filenames.
+                      # Reading by filename can repeatedly return the last duplicate and leave stale paths.
+                      data = src.read(info)
+                      # Rebrand textual payloads only. Never alter binary executables/libraries.
+                      if b"\0" not in data:
+                          for old, new in replacements.items():
+                              count = data.count(old)
+                              if count:
+                                  data = data.replace(old, new)
+                                  changed += count
+                      dst.writestr(info, data, compress_type=info.compress_type)
+              os.replace(tmp, archive)
+          finally:
+              if os.path.exists(tmp):
+                  os.unlink(tmp)
+          if changed == 0:
+              raise SystemExit("No legacy text paths were rewritten; refusing to publish an unverified bootstrap.")
+          print(f"Rebranded {changed} legacy path occurrence(s) in text payloads.")
+          PY
+
+      - name: Validate SA4C bootstrap package identity
+        if: ${{ inputs.packages == '' }}
+        working-directory: tp
+        run: |
+          test -s output/bootstrap-aarch64.zip || { echo "::error::Bootstrap archive was not produced."; exit 1; }
+          unzip -t output/bootstrap-aarch64.zip
+          mkdir -p /tmp/sa4c-bootstrap-identity
+          unzip -q output/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-identity
+          test -x /tmp/sa4c-bootstrap-identity/bin/bash || { echo "::error::Bootstrap is missing executable Bash."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-identity/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup is missing."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-identity/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
+          if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-identity; then
+            echo "::error::Bootstrap still references the upstream Termux sandbox. Verify TERMUX_APP__PACKAGE_NAME is set to com.sa4c.liton."
+            exit 1
+          fi
+          grep -R -a -q 'com.sa4c.liton' /tmp/sa4c-bootstrap-identity || {
+            echo "::error::The built bootstrap does not embed the SA4C application id."
+            exit 1
+          }
+
       - name: Pack progress
         id: pack
         if: always()
@@ -135,7 +205,7 @@ jobs:
           path: |
             tp/output
             tp/.state
-          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Annotations can be read on the run page without opening the full log.
       - name: Show why it failed
@@ -183,7 +253,23 @@ jobs:
           }
           # The app's bootstrap goes first: the APK build only needs this one file.
           if [ -f ../tp/output/bootstrap-aarch64.zip ]; then
-            upload ../tp/output/bootstrap-aarch64.zip
+            archive="../tp/output/bootstrap-aarch64.zip"
+            upload "$archive"
+            size=$(stat -c '%s' "$archive")
+            sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
+            python3 - "$size" "$sha256" > bootstrap-manifest.json <<'PY'
+          import json, sys
+          size, sha256 = sys.argv[1], sys.argv[2]
+          print(json.dumps({
+              "app_package": "com.sa4c.liton",
+              "files": [{
+                  "name": "bootstrap-aarch64.zip",
+                  "size": int(size),
+                  "sha256": sha256
+              }]
+          }, separators=(",", ":")))
+          PY
+            upload bootstrap-manifest.json
           fi
           mkdir new && cp ../tp/output/*.deb new/
           for f in new/*.deb; do
@@ -196,3 +282,14 @@ jobs:
           dpkg-scanpackages --multiversion . /dev/null > Packages
           gzip -9kf Packages
           upload Packages Packages.gz
+
+      - name: Trigger APK build after fresh bootstrap publication
+        if: ${{ inputs.packages == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run build-apk.yml --ref second-edition \
+            -f confirm_final_build=true \
+            -f build_type=debug
+          echo "Dispatched APK build using the freshly published SA4C bootstrap."

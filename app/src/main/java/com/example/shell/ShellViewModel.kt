@@ -10,8 +10,10 @@ import java.util.Properties
 import com.termux.terminal.TerminalColors
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import com.example.BuildConfig
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -41,33 +43,40 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Owns the real PTY shell sessions (Termux terminal-emulator engine), the toggle state of the
+ * Owns the real PTY shell sessions, the toggle state of the
  * Ctrl/Alt extra keys and the Linux installer.
  */
 class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   private val ctx: Context = application.applicationContext
+  private val prefs = ctx.getSharedPreferences("sa4c_shell", Context.MODE_PRIVATE)
   val installer = LinuxInstaller(ctx)
 
   val sessions = mutableStateListOf<TerminalSession>()
   var activeIndex by mutableIntStateOf(0)
-  var ctrlOn by mutableStateOf(false)
-  var altOn by mutableStateOf(false)
-  var fontSp by mutableIntStateOf(12)
+  private val terminalModifierState = TerminalModifierState()
+  var ctrlOn: Boolean
+    get() = terminalModifierState.ctrlOn
+    set(value) { terminalModifierState.ctrlOn = value }
+  var altOn: Boolean
+    get() = terminalModifierState.altOn
+    set(value) { terminalModifierState.altOn = value }
+  var fontSp by mutableIntStateOf(prefs.getInt("font_sp", 12).coerceIn(8, 30))
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
   var installingDistro by mutableStateOf<Distro?>(null)
+  var installingVariant by mutableStateOf(KaliRootfsVariant.MINIMAL)
   var ready by mutableStateOf(false)
   var nativeReady by mutableStateOf(false)
   var crashed by mutableStateOf(false)
   var wakeLock by mutableStateOf(false)
-  private val prefs = ctx.getSharedPreferences("sa4c_shell", Context.MODE_PRIVATE)
   var theme by mutableStateOf(prefs.getString("theme", null))
 
   private val _storageRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
   val storageRequests: SharedFlow<Unit> = _storageRequests
   private var apiBridge: ApiBridge? = null
-  private var lastCreate = 0L
+  private var lastCreateElapsedRealtime = 0L
+  @Volatile private var isClearing = false
 
   private val _installState = MutableStateFlow<InstallState>(InstallState.Idle)
   val installState: StateFlow<InstallState> = _installState
@@ -94,13 +103,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
           .also { it.start() }
       ready = true
       if (sessions.isEmpty()) newSession()
-      // Like Termux, start with a small base system only; everything else is installed on demand.
-      // Without a bundled native bootstrap that base is Alpine (a few MB, needs internet once).
-      if (!nativeReady && installedDistros.isEmpty()) installLinux(Distro.ALPINE, openWhenDone = true)
     }
   }
 
-  /** First start: unpacks the bundled native bootstrap, if this APK has one for this CPU. */
+  /** First start: verifies and installs the bundled or remote SA4C bootstrap on ARM64. */
   private fun setUpNative() {
     val files = ShellEnv.filesDir(ctx)
     if (NativeBootstrap.isInstalled(files)) {
@@ -108,21 +114,56 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       return
     }
     if (NativeBootstrap.ABI !in Build.SUPPORTED_ABIS) return
-    if (NativeBootstrap.ASSET !in ctx.assets.list("").orEmpty()) return
-    _installState.value = InstallState.Running("Setting up native packages", null)
+
+    val bundled = NativeBootstrap.ASSET in ctx.assets.list("").orEmpty()
+    val repository = BuildConfig.SA4C_BOOTSTRAP_BASE_URL.trim()
+    if (!bundled && repository.isBlank()) {
+      _installState.value = InstallState.Failed("SA4C bootstrap source is not configured.")
+      return
+    }
+
+    _installState.value = InstallState.Running("Preparing SA4C bootstrap", null)
+    var downloaded: File? = null
     try {
-      ctx.assets.open(NativeBootstrap.ASSET).use { NativeBootstrap.install(files, it, ShellEnv.build(ctx, native = true)) }
+      val source = if (bundled) {
+        ctx.assets.open(NativeBootstrap.ASSET)
+      } else {
+        downloaded = BootstrapVerifier.downloadVerified(
+          baseUrl = repository,
+          expectedPackage = ctx.packageName,
+          abi = NativeBootstrap.ABI,
+          destination = File(ctx.cacheDir, "sa4c-bootstrap-aarch64.zip"),
+        ) { done, total ->
+          _installState.value = InstallState.Running(
+            "Downloading SA4C bootstrap",
+            if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else null,
+          )
+        }
+        downloaded!!.inputStream()
+      }
+      _installState.value = InstallState.Running("Installing verified SA4C environment", null)
+      source.use { NativeBootstrap.install(files, it, ShellEnv.build(ctx, native = true)) }
       nativeReady = true
       _installState.value = InstallState.Idle
     } catch (e: Exception) {
-      Log.e(TAG, "Native bootstrap failed", e)
-      _installState.value = InstallState.Failed("Native setup failed: ${e.message}")
+      Log.e(TAG, "SA4C native bootstrap failed", e)
+      runCatching {
+        File(files, "bootstrap.log").appendText(
+          "\n[SA4C bootstrap failure] ${System.currentTimeMillis()}\n" +
+            e.stackTraceToString() + "\n"
+        )
+      }
+      _installState.value = InstallState.Failed(
+        "SA4C setup could not finish. Diagnostic details are saved in bootstrap.log."
+      )
+    } finally {
+      downloaded?.delete()
     }
   }
-
   // ---- sessions ---------------------------------------------------------------------------------
 
   fun newSession(startCommand: String? = null) {
+    if (isClearing) return
     val home = installer.homeDir.absolutePath
     val shell = if (nativeReady) "${NativeBootstrap.prefix(ShellEnv.filesDir(ctx)).path}/bin/bash" else "/system/bin/sh"
     val name = shell.substringAfterLast('/')
@@ -133,7 +174,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         else -> arrayOf(name)
       }
     val session = TerminalSession(shell, home, args, ShellEnv.build(ctx, nativeReady), 4000, sessionClient)
-    lastCreate = System.currentTimeMillis()
+    // A newly selected tab must never inherit Ctrl/Alt toggles from the previous session.
+    terminalModifierState.clear()
+    lastCreateElapsedRealtime = SystemClock.elapsedRealtime()
     crashed = false
     sessions.add(session)
     activeIndex = sessions.lastIndex
@@ -152,18 +195,25 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun selectSession(index: Int) {
-    if (index in sessions.indices) activeIndex = index
+    if (index in sessions.indices && index != activeIndex) {
+      terminalModifierState.clear()
+      activeIndex = index
+    }
   }
 
   private fun removeSession(s: TerminalSession) {
     val idx = sessions.indexOf(s)
     if (idx < 0) return
+    if (idx == activeIndex) terminalModifierState.clear()
     sessions.removeAt(idx)
     if (sessions.isEmpty()) {
-      // A shell that dies right after start would loop forever; stop and let the user retry.
-      if (System.currentTimeMillis() - lastCreate < 2000) crashed = true else newSession()
+      // Do not respawn a PTY while the ViewModel is shutting down.
+      val elapsed = (SystemClock.elapsedRealtime() - lastCreateElapsedRealtime).coerceAtLeast(0L)
+      if (SessionLifecyclePolicy.didExitImmediately(isClearing, elapsed)) crashed = true
+      else if (SessionLifecyclePolicy.shouldRestartAfterLastSession(isClearing, elapsed)) newSession()
     } else {
-      activeIndex = activeIndex.coerceIn(0, sessions.lastIndex)
+      // Removing a tab before the active one shifts its index; keep the same PTY selected.
+      activeIndex = SessionSelection.afterRemoval(activeIndex, idx, sessions.size)
     }
     syncService()
   }
@@ -193,13 +243,17 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     v.handleKeyCode(keyCode, consumeMods())
   }
 
-  /** Sends literal text; Ctrl/Alt toggles apply to the first character. */
+  /** Sends literal text; Ctrl/Alt toggles apply to the first character only. */
   fun sendText(text: String) {
     val v = activeView ?: return
     var i = 0
+    val modifiers = OneShotTerminalModifiers(ctrlOn, altOn)
+    ctrlOn = false
+    altOn = false
     while (i < text.length) {
       val cp = text.codePointAt(i)
-      v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, false, false)
+      val (ctrl, alt) = modifiers.take()
+      v.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, cp, ctrl, alt)
       i += Character.charCount(cp)
     }
   }
@@ -256,10 +310,13 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun changeFont(delta: Int) {
-    fontSp = (fontSp + delta).coerceIn(8, 30)
+    val next = (fontSp + delta).coerceIn(8, 30)
+    if (next == fontSp) return
+    fontSp = next
+    prefs.edit().putInt("font_sp", next).apply()
   }
 
-  // ---- colour themes (Termux:Styling) and shortcuts (Termux:Widget style) ---------------------
+  // ---- colour themes and shortcuts -----------------------------------------------------------
 
   val themes: List<String> by lazy {
     ctx.assets.list("colors").orEmpty().map { it.removeSuffix(".properties") }.sorted()
@@ -283,7 +340,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     activeView?.invalidate()
   }
 
-  /** Scripts in ~/.shortcuts, like Termux:Widget. */
+  /** User scripts stored in ~/.shortcuts. */
   fun shortcuts(): List<String> =
     File(installer.homeDir, ".shortcuts").listFiles { f -> f.isFile }.orEmpty().map { it.name }.sorted()
 
@@ -296,25 +353,43 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   // ---- Linux installer --------------------------------------------------------------------------
 
   /** Opens the distro in a new tab; installs it first when missing. */
-  fun openOrInstall(distro: Distro) {
-    if (distro in installedDistros) {
-      runInNewTab(distro.id) // stays open afterwards, so an error message is not lost
+  fun openOrInstall(distro: Distro, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL) {
+    val matchingInstall = if (distro == Distro.KALI) installer.isInstalled(distro, variant) else distro in installedDistros
+    if (matchingInstall) {
+      runInNewTab(distro.id)
       return
     }
-    installLinux(distro)
+    installLinux(distro, variant)
   }
 
-  fun installLinux(distro: Distro, openWhenDone: Boolean = false) {
+  fun installLinux(
+    distro: Distro,
+    variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL,
+    openWhenDone: Boolean = false,
+  ) {
     if (installJob?.isActive == true) return
     installingDistro = distro
+    installingVariant = variant
     _installState.value = InstallState.Running("Starting", null)
     installJob =
       viewModelScope.launch(Dispatchers.IO) {
         val job = coroutineContext[Job]
-        installer.install(distro, { st -> _installState.value = st }, { job?.isActive != false })
+        installer.install(distro, variant, { st -> _installState.value = st }, { job?.isActive != false })
         if (installer.isInstalled(distro) && distro !in installedDistros) installedDistros.add(distro)
+        if (!installer.isInstalled(distro)) installedDistros.remove(distro)
         if (openWhenDone && installer.isInstalled(distro)) withContext(Dispatchers.Main) { openOrInstall(distro) }
       }
+  }
+
+  /** Removes only the selected app-managed Linux rootfs; shared home data is preserved. */
+  fun removeLinux(distro: Distro) {
+    if (installJob?.isActive == true) return
+    viewModelScope.launch(Dispatchers.IO) {
+      val removed = installer.rootfsDir(distro).deleteRecursively()
+      withContext(Dispatchers.Main) {
+        if (removed || !installer.rootfsDir(distro).exists()) installedDistros.remove(distro)
+      }
+    }
   }
 
   fun cancelInstall() {
@@ -327,6 +402,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   override fun onCleared() {
+    isClearing = true
     installJob?.cancel()
     apiBridge?.stop()
     sessions.toList().forEach { it.finishIfRunning() }

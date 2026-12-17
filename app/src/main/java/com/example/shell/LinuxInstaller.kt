@@ -28,7 +28,7 @@ sealed interface InstallState {
 class LinuxInstaller(private val context: Context) {
 
   private val filesDir: File = context.filesDir
-  val prefixDir = File(filesDir, "sa4c") // app helpers; the native Termux prefix is files/usr
+  val prefixDir = File(filesDir, "sa4c") // SA4C app helpers
   val binDir = File(prefixDir, "bin")
   private val apiDir = File(prefixDir, "api") // first in PATH: these talk to this app
   val homeDir = File(filesDir, "home")
@@ -41,15 +41,48 @@ class LinuxInstaller(private val context: Context) {
   }
 
   private val SCRIPTS = listOf(
-    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "apk", "pkg", "apt", "apt-get", "sa4c-api",
-    "termux-torch", "termux-share", "sa4c-tasker", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help", "termux-clipboard-get", "termux-clipboard-set", "termux-toast",
-    "termux-vibrate", "termux-battery-status", "termux-notification", "termux-open", "termux-open-url",
-    "termux-wake-lock", "termux-wake-unlock", "termux-setup-storage", "termux-info",
+    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
+    "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-html", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
+    "sa4c-clipboard-get", "sa4c-clipboard-set", "sa4c-toast", "sa4c-vibrate", "sa4c-battery-status", "sa4c-notification",
+    "sa4c-open", "sa4c-open-url", "sa4c-wake-lock", "sa4c-wake-unlock", "sa4c-setup-storage", "sa4c-info",
   )
+
+  private val API_SCRIPT_ASSETS = mapOf(
+    "sa4c-torch" to "sa4c-torch",
+    "sa4c-share" to "sa4c-share",
+    "sa4c-clipboard-get" to "sa4c-clipboard-get",
+    "sa4c-clipboard-set" to "sa4c-clipboard-set",
+    "sa4c-toast" to "sa4c-toast",
+    "sa4c-vibrate" to "sa4c-vibrate",
+    "sa4c-battery-status" to "sa4c-battery-status",
+    "sa4c-notification" to "sa4c-notification",
+    "sa4c-open" to "sa4c-open",
+    "sa4c-open-url" to "sa4c-open-url",
+    "sa4c-wake-lock" to "sa4c-wake-lock",
+    "sa4c-wake-unlock" to "sa4c-wake-unlock",
+    "sa4c-setup-storage" to "sa4c-setup-storage",
+    "sa4c-info" to "sa4c-info",
+  )
+
+  // Remove helper files left by older app versions.
+  private val LEGACY_API_SCRIPT_ASSETS = listOf(
+    "termux-torch", "termux-share", "termux-clipboard-get", "termux-clipboard-set",
+    "termux-toast", "termux-vibrate", "termux-battery-status", "termux-notification",
+    "termux-open", "termux-open-url", "termux-wake-lock", "termux-wake-unlock",
+    "termux-setup-storage", "termux-info",
+  )
+
+  private val API_SCRIPT_NAMES = API_SCRIPT_ASSETS.keys + "sa4c-api"
 
   fun isInstalled(d: Distro): Boolean = File(binDir, "proot").canExecute() && File(rootfsDir(d), ".sa4c-installed").exists()
 
-  /** Writes the helper scripts (pkg, apk, apt, alpine, mkshrc). Safe to call on every start. */
+  fun isInstalled(d: Distro, variant: KaliRootfsVariant): Boolean {
+    val marker = File(rootfsDir(d), ".sa4c-installed")
+    return File(binDir, "proot").canExecute() && marker.exists() &&
+      (d != Distro.KALI || marker.readText().trim() == variant.id)
+  }
+
+  /** Writes the SA4C command helpers (sa, distro launchers, package adapters). Safe on every start. */
   fun installScripts() {
     installBundledProot()
     binDir.mkdirs()
@@ -59,17 +92,22 @@ class LinuxInstaller(private val context: Context) {
     File(prefixDir, "etc").mkdirs()
     File(homeDir, ".sa4c/boot").parentFile?.mkdirs()
     homeDir.mkdirs()
+    for (legacy in API_SCRIPT_ASSETS.values + LEGACY_API_SCRIPT_ASSETS) {
+      File(apiDir, legacy).delete()
+      File(binDir, legacy).delete()
+    }
     for (name in SCRIPTS) {
-      val api = name.startsWith("termux-") || name == "sa4c-api"
+      val api = name in API_SCRIPT_NAMES
       val out = File(if (api) apiDir else binDir, name)
-      context.assets.open("shell/${if (name == "sa4c-pkg") "pkg" else name}").use { src -> out.outputStream().use { src.copyTo(it) } }
+      val assetName = API_SCRIPT_ASSETS[name] ?: when (name) { "sa4c-pkg", "sa", "SA" -> "sa"; else -> name }
+      context.assets.open("shell/$assetName").use { src -> out.outputStream().use { src.copyTo(it) } }
       out.setExecutable(true, false)
     }
     val rc = File(homeDir, ".mkshrc")
     context.assets.open("shell/mkshrc").use { src -> rc.outputStream().use { src.copyTo(it) } }
   }
 
-  /** Termux's proot from the APK assets (64-bit ARM). Replaces any older downloaded proot. */
+  /** Bundled proot runtime from the APK assets (64-bit ARM). */
   private fun installBundledProot(): Boolean {
     if ("arm64-v8a" !in Build.SUPPORTED_ABIS || "proot" !in context.assets.list("proot").orEmpty()) return false
     fun copy(asset: String, out: File) {
@@ -86,14 +124,13 @@ class LinuxInstaller(private val context: Context) {
   }
 
   /** Blocking. Call from a background thread. [shouldContinue] lets the caller cancel. */
-  fun install(distro: Distro, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
+  fun install(distro: Distro, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean = { true }) {
     try {
       val arch =
         Arch.values().firstOrNull { a -> Build.SUPPORTED_ABIS.any { it == a.abi } }
           ?: throw IOException("Unsupported CPU: ${Build.SUPPORTED_ABIS.joinToString()}")
-      if (filesDir.usableSpace < distro.minFreeMb * 1024 * 1024) {
-        throw IOException("Not enough free storage (need about ${distro.minFreeMb} MB).")
-      }
+      val requiredMb = if (distro == Distro.KALI) variant.minFreeMb else distro.minFreeMb
+      InstallSafety.storageError(filesDir.usableSpace, requiredMb)?.let { throw IOException(it) }
 
       installScripts()
 
@@ -116,31 +153,45 @@ class LinuxInstaller(private val context: Context) {
 
       // 2) root filesystem ----------------------------------------------------------------------
       val root = rootfsDir(distro)
-      if (!File(root, ".sa4c-installed").exists()) {
+      val marker = File(root, ".sa4c-installed")
+      val staging = File(root.parentFile, "${distro.id}.staging")
+      val backup = File(root.parentFile, "${distro.id}.backup")
+      InstallSafety.restoreBackupIfNeeded(root, backup)
+      val alreadyCorrect = marker.exists() && (distro != Distro.KALI || marker.readText().trim() == variant.id)
+      if (!alreadyCorrect) {
         onState(InstallState.Running("Finding latest ${distro.title} release", null))
-        val source = resolveSource(distro, arch)
+        val source = resolveSource(distro, arch, variant)
 
         val tarball = File(context.cacheDir, source.fileName)
         onState(InstallState.Running("Downloading ${distro.title}", 0f))
         download(source.url, tarball, shouldContinue) { onState(InstallState.Running("Downloading ${distro.title}", it)) }
         val expected = source.sha256
-        if (expected != null && sha256(tarball) != expected) {
+        if (!InstallSafety.isValidSha256(expected)) {
+          tarball.delete()
+          throw IOException("${distro.title} release did not provide a valid SHA-256 checksum; install stopped.")
+        }
+        if (sha256(tarball) != expected!!.lowercase()) {
           tarball.delete()
           throw IOException("${distro.title} checksum mismatch - download rejected.")
         }
 
         onState(InstallState.Running("Unpacking ${distro.title} (this can take a few minutes)", null))
-        root.deleteRecursively()
+        staging.deleteRecursively()
+        staging.mkdirs()
         val decompress: (java.io.InputStream) -> java.io.InputStream =
           if (source.xz) { { org.tukaani.xz.XZInputStream(it) } } else { { java.util.zip.GZIPInputStream(it, 64 * 1024) } }
-        tarball.inputStream().use { TarGz.extract(it, root, AndroidFs, source.stripComponents, decompress, shouldContinue) }
-        tarball.delete()
-        if (!shouldContinue()) {
-          root.deleteRecursively()
-          throw IOException("Cancelled.")
+        try {
+          tarball.inputStream().use { TarGz.extract(it, staging, AndroidFs, source.stripComponents, decompress, shouldContinue) }
+          if (!shouldContinue()) throw IOException("Cancelled.")
+          configureRootfs(distro, staging)
+          File(staging, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\n" else "default\n")
+          if (!shouldContinue()) throw IOException("Cancelled.")
+          InstallSafety.replaceDirectoryAtomically(staging, root, backup)
+        } finally {
+          tarball.delete()
+          staging.deleteRecursively()
+          InstallSafety.restoreBackupIfNeeded(root, backup)
         }
-        configureRootfs(distro, root)
-        File(root, ".sa4c-installed").writeText("ok\n")
       }
       onState(InstallState.Done)
     } catch (e: Exception) {
@@ -150,7 +201,7 @@ class LinuxInstaller(private val context: Context) {
     }
   }
 
-  private fun resolveSource(distro: Distro, arch: Arch): RootfsSource =
+  private fun resolveSource(distro: Distro, arch: Arch, variant: KaliRootfsVariant): RootfsSource =
     when (distro) {
       Distro.ALPINE -> {
         val base = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/${arch.alpine}/"
@@ -170,7 +221,7 @@ class LinuxInstaller(private val context: Context) {
         RootfsResolver.debian(arch.debian, hash)
       }
       Distro.KALI ->
-        RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian)
+        RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian, variant)
           ?: throw IOException("Kali checksum not found - install stopped.")
     }
 
@@ -226,7 +277,9 @@ class LinuxInstaller(private val context: Context) {
 
   private fun download(url: String, dest: File, shouldContinue: () -> Boolean, onProgress: (Float?) -> Unit) {
     dest.parentFile?.mkdirs()
+    dest.delete()
     val c = open(url)
+    var completed = false
     try {
       val total = c.contentLengthLong
       var done = 0L
@@ -247,9 +300,11 @@ class LinuxInstaller(private val context: Context) {
           }
         }
       }
+      completed = true
       onProgress(1f)
     } finally {
       c.disconnect()
+      if (!completed) dest.delete()
     }
   }
 

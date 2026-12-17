@@ -1,5 +1,12 @@
 package com.example.shell
 
+/** Available Kali rootfs sizes. Full images require substantially more storage. */
+enum class KaliRootfsVariant(val id: String, val title: String, val minFreeMb: Long) {
+  MINIMAL("minimal", "Minimal", 2500),
+  NANO("nano", "Nano", 4000),
+  FULL("full", "Full", 12000),
+}
+
 /** Linux distributions that can be installed into proot. */
 enum class Distro(val id: String, val title: String, val minFreeMb: Long, val loginShell: String) {
   ALPINE("alpine", "Alpine", 200, "/bin/sh"),
@@ -31,8 +38,8 @@ object RootfsResolver {
   }
 
   /** Picks the minimal NetHunter rootfs for [arch] out of Kali's SHA256SUMS; null when not listed. */
-  fun kaliFromSums(sums: String, arch: String): RootfsSource? {
-    val name = "kali-nethunter-rootfs-minimal-$arch.tar.xz"
+  fun kaliFromSums(sums: String, arch: String, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL): RootfsSource? {
+    val name = "kali-nethunter-rootfs-${variant.id}-$arch.tar.xz"
     val re = Regex("""^([0-9a-fA-F]{64})\s+\*?${Regex.escape(name)}$""")
     val hash = sums.lineSequence().firstNotNullOfOrNull { re.matchEntire(it.trim()) }?.groupValues?.get(1) ?: return null
     return RootfsSource(KALI_BASE + name, name, hash.lowercase(), xz = true, stripComponents = 1)

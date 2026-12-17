@@ -1,12 +1,13 @@
 name: Build SA4C-TERMINAL APK
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
     inputs:
+      confirm_final_build:
+        description: 'Confirm that this is an intentional APK build (leave false during development)'
+        required: true
+        default: false
+        type: boolean
       build_type:
         description: 'Build variant (debug or release)'
         required: true
@@ -16,8 +17,16 @@ on:
           - debug
           - release
 
+permissions:
+  contents: write
+
+concurrency:
+  group: sa4c-terminal-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-apk:
+    if: ${{ inputs.confirm_final_build == true }}
     name: Assemble SA4C-TERMINAL APK
     runs-on: ubuntu-latest
     env:
@@ -29,14 +38,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Bundle native bootstrap (built by build-packages.yml)
+      - name: Bundle and validate SA4C native bootstrap
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
-            || echo "::warning::No native bootstrap release yet - run 'Build native Termux packages' first."
+          mkdir -p app/src/main/assets
+          gh release download apt-aarch64 -p bootstrap-aarch64.zip -p bootstrap-manifest.json -D app/src/main/assets \
+            || { echo "::error::SA4C bootstrap or manifest is missing. Build the base bootstrap first."; exit 1; }
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path("app/src/main/assets")
+          manifest = json.loads((root / "bootstrap-manifest.json").read_text())
+          archive = root / "bootstrap-aarch64.zip"
+          entry = next((item for item in manifest.get("files", []) if item.get("name") == archive.name), None)
+          if manifest.get("app_package") != "com.sa4c.liton" or not entry:
+              sys.exit("Bootstrap manifest does not identify the SA4C app package and archive")
+          data = archive.read_bytes()
+          if len(data) != entry.get("size") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+              sys.exit("Bootstrap archive does not match its published manifest")
+          print("Verified SA4C bootstrap manifest, size and SHA-256.")
+          PY
+          mkdir -p /tmp/sa4c-bootstrap-check
+          unzip -t app/src/main/assets/bootstrap-aarch64.zip
+          unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
+          test -x /tmp/sa4c-bootstrap-check/bin/bash || { echo "::error::Bootstrap is missing executable bash."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup script is missing."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
+          if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
+            echo "::error::Incompatible bootstrap: it contains the upstream Termux app-private path. Rebuild the bootstrap with APP_ID=com.sa4c.liton."
+            exit 1
+          fi
+          grep -R -a -q 'com.sa4c.liton' /tmp/sa4c-bootstrap-check || {
+            echo "::error::Bootstrap does not contain the SA4C application id; refusing to package it."
+            exit 1
+          }
 
-      - name: Bundle Termux proot (needed for Linux to work on Android)
+      - name: Bundle SA4C Linux runtime (needed for Linux environments)
         run: python3 .github/fetch-proot.py
 
       - name: Set up JDK 21
@@ -126,11 +163,31 @@ jobs:
           fi
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             cp app/build/outputs/apk/release/app-release.apk dist-apk/SA4C-TERMINAL-release.apk
+            cp app/build/outputs/apk/release/app-release.apk dist-apk/SA4C-TERMINAL.apk
+          elif [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist-apk/SA4C-TERMINAL.apk
           fi
 
-      - name: Upload SA4C-TERMINAL APK Artifact
+      - name: Upload SA4C-TERMINAL APK Artifact (optional when Actions storage is full)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: SA4C-TERMINAL-APK
           path: dist-apk/*.apk
           retention-days: 30
+
+      
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sa4c-terminal-second-edition-${{ github.run_number }}-${{ github.run_attempt }}
+          name: SA4C-TERMINAL Second Edition Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist-apk/SA4C-TERMINAL.apk
+            dist-apk/SA4C-TERMINAL-debug.apk
+            dist-apk/SA4C-TERMINAL-release.apk
+          fail_on_unmatched_files: false

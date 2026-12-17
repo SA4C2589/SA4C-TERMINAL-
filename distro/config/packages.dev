@@ -1,0 +1,23 @@
+# Heavier developer packages (run the workflow with phase=dev).
+# Only packages built here become available to `sa profile install`.
+neovim
+tmux
+fzf
+fd
+htop
+tree
+make
+cmake
+clang
+python
+python-pip
+nodejs
+rust
+openjdk-17
+gradle
+kotlin
+aapt
+apksigner
+android-tools
+nmap
+wget

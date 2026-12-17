@@ -1,22 +1,24 @@
+# SA4C-TERMINAL
 
-## Real shell and package manager (new)
+SA4C-TERMINAL is an Android terminal and Linux workspace with a real PTY shell, multiple tabs, keyboard shortcuts, file workspace, and optional Linux distributions.
 
-* **Shell tab**: real PTY terminal (Termux emulator engine): vim, nano, htop, tmux work. Extra keys, tabs, pinch zoom.
-* **Alpine / Ubuntu 24.04 / Kali Linux** install buttons: downloads proot + the root filesystem (Kali = NetHunter minimal rootfs, `.tar.xz`). Enter with `alpine`, `ubuntu`, `kali`. `pkg install <name>` uses apk or apt; `pkg use <distro>` switches. After installing Kali run e.g. `pkg install kali-linux-headless` or single tools (nmap, sqlmap...).
-* The old tab is now called **Console** (sandboxed simulation); its package output no longer pretends to download things.
-* `targetSdk` is 28 so downloaded binaries can execute (Android 10+ rule). Not suitable for Play Store; distribute the APK via GitHub/F-Droid.
-* Not verified on a real device from the build environment: please test Install Linux and `pkg install` and report any error.
+## Linux environments
 
-## Termux-style extras (new)
+- Install Alpine, Ubuntu 24.04, Debian 13, or Kali Linux from the Shell screen.
+- Kali offers the official Minimal, Nano, and Full NetHunter root filesystem choices. Full needs substantially more free storage (allow about 12 GB); the app checks available storage before installation.
+- Launch an installed environment from the graphical Linux controls or type its command in the shell: `alpine`, `ubuntu`, `debian`, or `kali`.
+- Package commands: `pkg update`, `pkg install <package>`, and `pkg use <distro>`. When the native shell package manager takes precedence, use `sa4c-pkg` for Linux distributions (for example, `sa4c-pkg use kali` and `sa4c-pkg update`).
+- Package management runs with PRoot's simulated administrator identity. Linux sessions themselves start as an unprivileged user.
 
-* Linux: Alpine, Ubuntu 24.04, Debian 13 (trixie), Kali (NetHunter minimal). `pkg use <distro>` selects the apk/apt target.
-* `termux-setup-storage` / **STOR** key: phone storage at `~/storage/*` and `/sdcard` inside Linux.
-* `termux-clipboard-get|set`, `termux-toast`, `termux-vibrate`, `termux-notification`, `termux-battery-status`, `termux-open`, `termux-wake-lock|unlock`, `termux-info` (the app must be open).
-* **WAKE** key (wake lock) and **KEEP** key (wake lock + battery-optimisation exemption) keep shells alive in the background.
-* `~/.sa4c/boot/*.sh` (executable) run after the phone boots.
-* `sa4c-backup <distro> [file]` / `sa4c-restore <distro> <file>`.
-* Inside any Linux: `sa4c-desktop` starts XFCE over VNC (connect a VNC app to 127.0.0.1:5901).
-* `top`/`ps`/`free` get stand-ins for /proc files Android hides. `SA4C_PROOT_FAST=1` tries proot's faster seccomp mode.
-* `sa4c-help` prints everything. On Android 12+ also run once from a PC: `adb shell device_config put activity_manager max_phantom_processes 2147483647`.
+## SA4C features
 
-Known limits that cannot be fixed in an app: no real root (systemd, Docker, mount, raw-socket tools), proot is slower than native, Windows/Wine entries in the Console are simulations, Play Store is not possible with targetSdk 28.
+- Multiple terminal tabs, extra keys, adjustable text size, and colour themes.
+- Phone storage access, clipboard integration, notifications, and background session support.
+- Workspace files, script shortcuts, backup and restore helpers.
+- Optional desktop sessions through a VNC client.
+
+## Important limitations
+
+Linux distributions run inside PRoot, not as a native Linux kernel. PRoot's simulated root identity is limited to the app's private files and does not grant Android device root. Features requiring kernel-level privileges, such as systemd, Docker daemon access, mounting filesystems, or raw hardware access, may not work.
+
+Third-party components and their required notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
