@@ -41,6 +41,16 @@ if sh "$RESTORE_SCRIPT" debian "$TMP/backup-link.tar.gz" >/dev/null 2>&1; then
   exit 1
 fi
 
+# An interrupted prior staging directory must be preserved, not recursively deleted.
+mkdir -p "$TMP/private/distro/debian.restore-staging"
+printf 'keep-me\n' > "$TMP/private/distro/debian.restore-staging/recovery-note.txt"
+if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: pre-existing restore staging directory was accepted" >&2
+  exit 1
+fi
+grep -qx 'keep-me' "$TMP/private/distro/debian.restore-staging/recovery-note.txt"
+rm -rf "$TMP/private/distro/debian.restore-staging"
+
 # Restore rejects a symlinked active root without changing its target.
 mv "$ROOT" "$TMP/root-target"
 ln -s "$TMP/root-target" "$ROOT"
