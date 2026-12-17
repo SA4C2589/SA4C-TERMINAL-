@@ -4,10 +4,14 @@
 d="$1"; f="$2"
 case "$d" in alpine|ubuntu|debian|kali) ;; *) echo "usage: sa4c-restore <alpine|ubuntu|debian|kali> <backup.tar.gz>" >&2; exit 2 ;; esac
 [ -n "$f" ] && [ -f "$f" ] || { echo "Backup file not found." >&2; exit 2; }
+[ ! -L "$f" ] || { echo "Backup file must not be a symbolic link." >&2; exit 2; }
 ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
 PARENT="$(dirname "$ROOT")"
 STAGE="${ROOT}.restore-staging"
 BACKUP="${ROOT}.pre-restore-backup"
+for path in "$ROOT" "$STAGE" "$BACKUP"; do
+  [ ! -L "$path" ] || { echo "Restore path must not be a symbolic link: $path" >&2; exit 1; }
+done
 [ -d "$PARENT" ] || { echo "Linux data directory not found." >&2; exit 1; }
 [ ! -e "$BACKUP" ] || { echo "A previous recovery backup exists at $BACKUP; preserve or move it before retrying." >&2; exit 1; }
 gzip -t "$f" || { echo "Backup gzip integrity check failed." >&2; exit 1; }
