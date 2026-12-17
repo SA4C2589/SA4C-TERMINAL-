@@ -142,6 +142,9 @@ object TarGz {
 
       when (type) {
         '5' -> {
+          // Directory entries can carry a body in malformed or non-standard archives; consume it
+          // before processing the next header so the tar stream remains correctly aligned.
+          skipFully(tar, padded(size))
           if (!prepareParent(root, target, fs)) {
             skipped++
           } else {

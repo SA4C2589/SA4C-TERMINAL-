@@ -151,6 +151,23 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `consumes directory entry payload before reading the next tar header`() {
+    val archive = tarGz {
+      write(header("top/data", '5', 4))
+      write("junk".toByteArray())
+      write(ByteArray(508))
+      file("top/after.txt", "next")
+    }
+    val out = Files.createTempDirectory("tar-directory-payload").toFile()
+    val result = TarGz.extract(archive.inputStream(), out, fs, stripComponents = 1)
+
+    assertTrue(File(out, "data").isDirectory)
+    assertEquals("next", File(out, "after.txt").readText())
+    assertEquals(1, result.dirs)
+    assertEquals(1, result.files)
+  }
+
+  @Test
   fun `applies persistent global PAX values and local overrides`() {
     val archive = tarGz {
       pax(paxRecord("path", "top/global.txt") + paxRecord("size", "4"), type = 'g')
