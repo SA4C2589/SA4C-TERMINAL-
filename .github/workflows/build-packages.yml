@@ -91,8 +91,8 @@ jobs:
           path: |
             tp/output
             tp/.state
-          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-
 
       # The host reads and writes the archive and pipes it through docker: the container may not.
       - name: Unpack progress into the build container
@@ -115,13 +115,40 @@ jobs:
           set -o pipefail
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           if [ -z "$PACKAGES" ]; then
-            build() { ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu; }
+            build() { ./scripts/run-docker.sh ./scripts/build-bootstraps.sh -f --architectures aarch64 --add termux-services,tsu; }
             # Source mirrors time out now and then; a second pass keeps the packages already built.
             build || { echo "Retrying once..."; sleep 60; build; }
           else
             [[ "$PACKAGES" =~ ^[a-z0-9+._\ -]+$ ]] || { echo "Invalid package list"; exit 1; }
             ./scripts/run-docker.sh ./build-package.sh -a aarch64 $PACKAGES
           fi
+
+      - name: Rebrand app-private paths in bootstrap text payloads
+        if: ${{ inputs.packages == '' }}
+        working-directory: tp
+        run: |
+          python3 - <<'PY'
+          import os, tempfile, zipfile
+          archive = "output/bootstrap-aarch64.zip"
+          replacements = {
+              b"/data/data/com.termux": b"/data/data/com.sa4c.liton",
+              b"/data/user/0/com.termux": b"/data/user/0/com.sa4c.liton",
+          }
+          fd, tmp = tempfile.mkstemp(suffix=".zip", dir="output")
+          os.close(fd)
+          try:
+              with zipfile.ZipFile(archive, "r") as src, zipfile.ZipFile(tmp, "w") as dst:
+                  for info in src.infolist():
+                      data = src.read(info.filename)
+                      if b"\\0" not in data:
+                          for old, new in replacements.items():
+                              data = data.replace(old, new)
+                      dst.writestr(info, data, compress_type=info.compress_type)
+              os.replace(tmp, archive)
+          finally:
+              if os.path.exists(tmp):
+                  os.unlink(tmp)
+          PY
 
       - name: Validate SA4C bootstrap package identity
         if: ${{ inputs.packages == '' }}
