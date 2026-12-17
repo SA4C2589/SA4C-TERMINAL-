@@ -43,6 +43,9 @@ object TarGz {
     require(maxEntries > 0 && maxEntryBytes > 0L && maxExpandedBytes > 0L) {
       "Archive safety limits must be positive."
     }
+    require(stripComponents >= 0) {
+      "Tar strip-components must not be negative."
+    }
     destDir.mkdirs()
     val root = destDir.canonicalFile
     val tar = decompress(input.buffered(64 * 1024))
