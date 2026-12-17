@@ -169,7 +169,7 @@ class ShellCoreTest {
       this[124] = '8'.code.toByte()
       for (i in 148 until 156) this[i] = ' '.code.toByte()
       val sum = sumOf { it.toInt() and 0xFF }
-      "%06o\\u0000 ".format(sum).toByteArray().copyInto(this, 148)
+      "%06o\u0000 ".format(sum).toByteArray().copyInto(this, 148)
     }
     val malformedArchive = tarGz { write(malformedOctal) }
     val malformedResult = runCatching {
