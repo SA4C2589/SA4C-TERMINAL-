@@ -129,13 +129,13 @@ object TarGz {
       }
       name = stripPath(name, stripComponents)
       if (name.isEmpty() || name == ".") {
-        skipFully(tar, padded(size))
+        skipFully(tar, padded(size), shouldContinue)
         continue
       }
       val mode = parseNumeric(header, 100, 8).toInt()
       val target = File(root, name)
       if (!isInside(root, target)) {
-        skipFully(tar, padded(size))
+        skipFully(tar, padded(size), shouldContinue)
         skipped++
         continue
       }
@@ -206,8 +206,8 @@ object TarGz {
             val temporary = File.createTempFile(".sa4c-", ".partial", target.parentFile)
             var published = false
             try {
-              FileOutputStream(temporary).use { out -> copyExact(tar, out, size) }
-              skipFully(tar, padded(size) - size)
+              FileOutputStream(temporary).use { out -> copyExact(tar, out, size, shouldContinue) }
+              skipFully(tar, padded(size) - size, shouldContinue)
               fs.chmod(temporary, mode or 0x180) // owner rw at least
               // Keep an existing destination intact until the replacement payload is complete.
               if (!removeExistingTarget(root, target, fs)) {
@@ -303,20 +303,22 @@ object TarGz {
     return true
   }
 
-  private fun skipFully(input: InputStream, count: Long) {
+  private fun skipFully(input: InputStream, count: Long, shouldContinue: () -> Boolean = { true }) {
     var left = count
     val sink = ByteArray(8192)
     while (left > 0) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
       val n = input.read(sink, 0, minOf(left, sink.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       left -= n
     }
   }
 
-  private fun copyExact(input: InputStream, out: FileOutputStream, size: Long) {
+  private fun copyExact(input: InputStream, out: FileOutputStream, size: Long, shouldContinue: () -> Boolean) {
     var left = size
     val buf = ByteArray(64 * 1024)
     while (left > 0) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
       val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       out.write(buf, 0, n)

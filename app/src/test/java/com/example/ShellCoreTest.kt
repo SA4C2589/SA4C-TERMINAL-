@@ -343,6 +343,25 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `cancels during a large tar file body and removes staged output`() {
+    val payload = "x".repeat(128 * 1024)
+    val data = tarGz { file("cancelled.txt", payload) }
+    val out = Files.createTempDirectory("tar-cancel").toFile()
+    var checks = 0
+
+    val result = runCatching {
+      TarGz.extract(data.inputStream(), out, fs, shouldContinue = {
+        checks++
+        checks < 3
+      })
+    }
+
+    assertTrue("cancellation during entry copying must fail extraction", result.isFailure)
+    assertFalse("cancelled entry must not be published", File(out, "cancelled.txt").exists())
+    assertTrue("temporary extraction file must be cleaned up", out.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
   fun `parses alpine release index`() {
     val yaml =
       "-\n  flavor: alpine-minirootfs\n  iso: alpine-minirootfs-3.22.1-aarch64.tar.gz\n  sha256: ABCD\n"
