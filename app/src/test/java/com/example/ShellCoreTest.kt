@@ -386,7 +386,7 @@ class ShellCoreTest {
     val result = runCatching {
       TarGz.extract(archive.inputStream(), out, fs, shouldContinue = {
         checks++
-        checks < 2
+        checks < 4
       })
     }
 
