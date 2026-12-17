@@ -139,7 +139,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
-| D11-T111 | Reject negative TAR `stripComponents` values during option validation, before creating the destination directory; add a regression test proving invalid configuration has no filesystem side effects. | `04938a5bfd833f4dc41daac6a49804fd9ef74573`, `dd0def13c941324e4a0f5033c3d218e522e52534` | In Progress. Added a non-negative argument requirement before destination setup and a regression test confirming a negative value fails without creating the destination. Android compilation and JVM/Robolectric validation are pending in CI run #197 (`50007983758`). No APK build; physical Android archive extraction remains unverified. |
+| D11-T111 | Reject negative TAR `stripComponents` values during option validation, before creating the destination directory; add a regression test proving invalid configuration has no filesystem side effects. | `04938a5bfd833f4dc41daac6a49804fd9ef74573`, `dd0def13c941324e4a0f5033c3d218e522e52534` | Complete. GitHub Actions run #197 (`50007983758`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including rejection of negative `stripComponents` before destination creation. No APK build; physical Android archive extraction remains unverified. |
 | D11-T110 | Consume declared payloads for TAR symlink and hard-link entries before changing their destinations; stage symlinks for publication and add regressions proving truncated link payloads preserve existing files. | `5e5ad561499744e52d2f8375e6a78517dd396c39`, `7c0cb47073f620f97fd7c3606e4b255707375175` | Complete. GitHub Actions run #195 (`50007531501`) succeeded: Android source compilation and the full JVM/Robolectric test job passed, including truncated symlink- and hard-link-payload regressions. No APK build; physical Android archive extraction remains unverified. |
 | D11-T109 | Make TAR header reads cancellation-aware even when an input stream returns a partial header across multiple reads; add a regression test proving cancellation during header assembly aborts without publishing files. | `c7a458bd73370b2157f32523cf21046280146369`, `b4672cab0378d60c3e38ec8b37706f148083d279` | Complete. GitHub Actions run #193 (`50006654827`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including the short-reading TAR-header cancellation regression. The pre-existing between-entry cancellation test checkpoint was adjusted for the additional callback check. No APK build; physical Android archive extraction remains unverified. |
 
@@ -176,10 +176,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 110
+- Completed task rows credited toward the milestone: 111
 - Target: 120
-- Remaining completed tasks: 10
+- Remaining completed tasks: 9
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
