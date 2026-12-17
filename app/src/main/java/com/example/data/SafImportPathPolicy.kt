@@ -8,7 +8,7 @@ internal object SafImportPathPolicy {
     require(displayName.isNotBlank()) { "SAF entry name must not be blank." }
     require(displayName != "." && displayName != "..") { "SAF entry name must be a plain filename." }
     require('\u0000' !in displayName) { "SAF entry name contains a NUL character." }
-    require('/' !in displayName && '\\\\' !in displayName) {
+    require('/' !in displayName && '\\' !in displayName) {
       "SAF entry name must not contain path separators."
     }
 
