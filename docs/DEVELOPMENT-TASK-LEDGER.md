@@ -176,14 +176,14 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Android JVM CI run `49546080111` passed after adding symlink-boundary checks for the installed marker and restore staging path. Two additional recovery-copy collision and rollback symlink regression tests were pushed in `a9820a5f0d8dc7b64d9085320e4682975e2cd321`; their CI run `49583513845` is pending. The source refuses a rootfs whose canonical location differs from its expected app-managed path, and refuses redirected backup/staging children.
 - User explicitly deferred physical SAF provider and Android/PRoot validation; keep D11-T12 in the deferred section until the user reports device testing results.
 
-| D11-T114 | Ensure TAR extraction read loops make forward progress when an InputStream temporarily returns zero from a non-empty bulk read; add a regression test proving extraction completes correctly. | `1223435c6c7f8468b1daeecf6a0e38ab3dc0233a`, `c682f1963f6e106639917c92fcdfdc464e6fbdcb` | In Progress. Added `readProgress` handling for TAR header, metadata, payload and padding loops, plus a regression test. CI run #201 (`50009790967`) exposed that `BufferedInputStream` can treat a zero-length bulk read as EOF before the extractor sees it. Added a zero-read-normalizing wrapper before buffering/decompression and routed metadata reads through `readProgress`; corrective CI run #202 (`50013515781`) is queued. No APK build; physical Android archive extraction remains unverified. |
+| D11-T114 | Ensure TAR extraction read loops make forward progress when an InputStream temporarily returns zero from a non-empty bulk read; add a regression test proving extraction completes correctly. | `1223435c6c7f8468b1daeecf6a0e38ab3dc0233a`, `c682f1963f6e106639917c92fcdfdc464e6fbdcb` | Complete. Added `readProgress` handling for TAR header, metadata, payload and padding loops, plus a zero-read-normalizing wrapper before buffering/decompression so temporary zero-length bulk reads cannot be mistaken for EOF. Added an intermittent-zero-read regression test. CI run #202 (`50013515781`) passed Android source compilation and all 215 JVM/Robolectric tests. No APK build; physical Android archive extraction remains unverified. |
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 113
+- Completed task rows credited toward the milestone: 114
 - Target: 120
-- Remaining completed tasks: 7
+- Remaining completed tasks: 6
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
