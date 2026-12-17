@@ -97,7 +97,9 @@ jobs:
             tp/output
             tp/.state
           key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-
+          restore-keys: |
+            progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-
+            progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-
 
       # The host reads and writes the archive and pipes it through docker: the container may not.
       - name: Unpack progress into the build container
@@ -141,21 +143,27 @@ jobs:
           }
           fd, tmp = tempfile.mkstemp(suffix=".zip", dir="output")
           os.close(fd)
+          changed = 0
           try:
               with zipfile.ZipFile(archive, "r") as src, zipfile.ZipFile(tmp, "w") as dst:
                   for info in src.infolist():
                       data = src.read(info.filename)
-                      if b"\\0" not in data:
+                      # Rebrand textual payloads only. Never alter binary executables/libraries.
+                      if b"\0" not in data:
                           for old, new in replacements.items():
-                              data = data.replace(old, new)
+                              count = data.count(old)
+                              if count:
+                                  data = data.replace(old, new)
+                                  changed += count
                       dst.writestr(info, data, compress_type=info.compress_type)
               os.replace(tmp, archive)
           finally:
               if os.path.exists(tmp):
                   os.unlink(tmp)
+          print(f"Rebranded {changed} legacy path occurrence(s) in text payloads.")
           PY
 
-      - name: Validate SA4C bootstrap package identity
+      - name: Validate SA4C bootstrap package identity      - name: Validate SA4C bootstrap package identity
         if: ${{ inputs.packages == '' }}
         working-directory: tp
         run: |
@@ -194,7 +202,7 @@ jobs:
           path: |
             tp/output
             tp/.state
-          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: progress-${{ env.APP_ID }}-${{ env.TERMUX_PACKAGES_REF }}-sa4c-path-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Annotations can be read on the run page without opening the full log.
       - name: Show why it failed
