@@ -162,6 +162,49 @@ class SafExportSafetyTest {
   }
 
   @Test
+  fun providerOpenFailureDeletesIncompleteDocument() {
+    val root = Files.createTempDirectory("sa4c-saf-export-open-failure").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("exported") }
+      var documentExists = false
+      var deleted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          documentExists = true
+          throw IOException("simulated provider open failure")
+        },
+        {
+          deleted = true
+          documentExists = false
+        },
+      )
+      assertFalse(ok)
+      assertTrue(deleted)
+      assertFalse(documentExists)
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
+  fun cleanupCallbackFailureDoesNotEscapeExportFailure() {
+    val root = Files.createTempDirectory("sa4c-saf-export-cleanup-callback-failure").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("exported") }
+      var cleanupAttempted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        { null },
+        {
+          cleanupAttempted = true
+          throw IOException("simulated provider delete failure")
+        },
+      )
+      assertFalse(ok)
+      assertTrue(cleanupAttempted)
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
   fun providerWriteFailureDeletesIncompleteDocument() {
     val root = Files.createTempDirectory("sa4c-saf-export-write-failure").toFile()
     try {
