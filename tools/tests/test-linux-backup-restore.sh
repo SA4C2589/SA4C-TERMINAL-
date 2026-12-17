@@ -51,6 +51,17 @@ fi
 grep -qx 'keep-me' "$TMP/private/distro/debian.restore-staging/recovery-note.txt"
 rm -rf "$TMP/private/distro/debian.restore-staging"
 
+# Restore rejects a symlinked distro parent without touching its target.
+mv "$TMP/private/distro" "$TMP/real-distro"
+ln -s "$TMP/real-distro" "$TMP/private/distro"
+if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlinked distro parent was accepted" >&2
+  exit 1
+fi
+grep -qx 'original-config' "$TMP/real-distro/debian/etc/sa4c.conf"
+rm "$TMP/private/distro"
+mv "$TMP/real-distro" "$TMP/private/distro"
+
 # Restore rejects a symlinked active root without changing its target.
 mv "$ROOT" "$TMP/root-target"
 ln -s "$TMP/root-target" "$ROOT"
