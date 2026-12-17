@@ -141,4 +141,48 @@ class ShizukuSnapshotObserverTest {
     assertFalse(laterCleanupRan)
   }
 
+  @Test
+  fun authorizationObservationClearsAStalePendingRequest() {
+    assertFalse(
+      retainShizukuPermissionRequestPending(
+        requestPending = true,
+        supported = true,
+        permissionGranted = true,
+      ),
+    )
+  }
+
+  @Test
+  fun unsupportedServiceClearsAStalePendingRequest() {
+    assertFalse(
+      retainShizukuPermissionRequestPending(
+        requestPending = true,
+        supported = false,
+        permissionGranted = false,
+      ),
+    )
+  }
+
+  @Test
+  fun supportedServiceWithoutAuthorizationKeepsPendingRequest() {
+    assertTrue(
+      retainShizukuPermissionRequestPending(
+        requestPending = true,
+        supported = true,
+        permissionGranted = false,
+      ),
+    )
+  }
+
+  @Test
+  fun absentPendingRequestRemainsAbsent() {
+    assertFalse(
+      retainShizukuPermissionRequestPending(
+        requestPending = false,
+        supported = true,
+        permissionGranted = false,
+      ),
+    )
+  }
+
 }
