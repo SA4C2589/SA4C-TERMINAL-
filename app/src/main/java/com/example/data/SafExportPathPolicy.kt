@@ -26,9 +26,29 @@ internal object SafExportFileWriter {
     deleteDestination: () -> Unit,
   ): Boolean {
     return try {
+      val expectedLength = source.length()
+      val expectedModified = source.lastModified()
       val output = openOutput() ?: throw IOException("Unable to open SAF export output stream.")
       output.use { out ->
-        source.inputStream().use { input -> input.copyTo(out) }
+        source.inputStream().use { input ->
+          val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+          var copied = 0L
+          while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            copied += count
+            if (copied > expectedLength) {
+              throw IOException("SAF export source grew while it was being copied.")
+            }
+            out.write(buffer, 0, count)
+          }
+          if (copied != expectedLength ||
+            source.length() != expectedLength ||
+            source.lastModified() != expectedModified
+          ) {
+            throw IOException("SAF export source changed while it was being copied.")
+          }
+        }
         out.flush()
       }
       true
