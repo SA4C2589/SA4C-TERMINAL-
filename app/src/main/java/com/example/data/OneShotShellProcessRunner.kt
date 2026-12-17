@@ -90,6 +90,13 @@ internal object OneShotShellProcessRunner {
       }
     } catch (interrupted: InterruptedException) {
       process.destroyForcibly()
+      try {
+        process.waitFor()
+      } catch (cleanupInterrupted: InterruptedException) {
+        interrupted.addSuppressed(cleanupInterrupted)
+      }
+      runCatching { process.inputStream.close() }
+      runCatching { process.outputStream.close() }
       Thread.currentThread().interrupt()
       throw IOException("Interrupted while waiting for one-shot shell command.", interrupted)
     } finally {
