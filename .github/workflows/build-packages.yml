@@ -122,7 +122,7 @@ jobs:
           set -o pipefail
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           if [ -z "$PACKAGES" ]; then
-            build() { ./scripts/run-docker.sh ./scripts/build-bootstraps.sh -f --architectures aarch64 --add termux-services,tsu; }
+            build() { ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 --add termux-services,tsu; }
             # Source mirrors time out now and then; a second pass keeps the packages already built.
             build || { echo "Retrying once..."; sleep 60; build; }
           else
@@ -160,6 +160,8 @@ jobs:
           finally:
               if os.path.exists(tmp):
                   os.unlink(tmp)
+          if changed == 0:
+              raise SystemExit("No legacy text paths were rewritten; refusing to publish an unverified bootstrap.")
           print(f"Rebranded {changed} legacy path occurrence(s) in text payloads.")
           PY
 
