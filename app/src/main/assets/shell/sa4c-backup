@@ -16,6 +16,10 @@ esac
   echo "Invalid backup destination." >&2
   exit 1
 }
+[ ! -L "$out_parent/$out_name" ] || {
+  echo "Backup destination must not be a symbolic link." >&2
+  exit 1
+}
 [ -d "$out_parent" ] || { echo "Backup destination directory does not exist." >&2; exit 1; }
 canonical_root="$(CDPATH= cd -P "$ROOT" && pwd -P)" || exit 1
 if [ -d "$out_parent/$out_name" ]; then
