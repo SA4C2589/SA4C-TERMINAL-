@@ -86,13 +86,20 @@ object TarGz {
         }
         'x' -> {
           val pax = parsePax(readString(tar, size, trim = false))
-          paxName = pax["path"]
-          paxLink = pax["linkpath"]
-          pax["size"]?.toLongOrNull()?.let { paxSize = it }
+          pax["path"]?.let {
+            if (it.isEmpty() || it.indexOf('\u0000') >= 0) throw IOException("Invalid PAX path value.")
+            paxName = it
+          }
+          pax["linkpath"]?.let {
+            if (it.isEmpty() || it.indexOf('\u0000') >= 0) throw IOException("Invalid PAX linkpath value.")
+            paxLink = it
+          }
+          pax["size"]?.let { paxSize = parsePaxSize(it) }
           continue
         }
         'g' -> {
-          skipFully(tar, padded(size))
+          val globalPax = parsePax(readString(tar, size, trim = false))
+          globalPax["size"]?.let { parsePaxSize(it) }
           continue
         }
       }
@@ -307,18 +314,52 @@ object TarGz {
 
   private fun parsePax(text: String): Map<String, String> {
     val map = HashMap<String, String>()
-    var i = 0
-    val b = text.toByteArray(Charsets.UTF_8)
-    while (i < b.size) {
-      val sp = (i until b.size).firstOrNull { b[it] == ' '.code.toByte() } ?: break
-      val len = String(b, i, sp - i).toIntOrNull() ?: break
-      if (len <= 0 || i + len > b.size) break
-      val record = String(b, sp + 1, i + len - sp - 1, Charsets.UTF_8).trimEnd('\n')
-      val eq = record.indexOf('=')
-      if (eq > 0) map[record.substring(0, eq)] = record.substring(eq + 1)
-      i += len
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    var offset = 0
+    if (bytes.isEmpty()) throw IOException("PAX metadata header is empty.")
+    while (offset < bytes.size) {
+      var separator = offset
+      while (separator < bytes.size && bytes[separator] in '0'.code.toByte()..'9'.code.toByte()) {
+        separator++
+      }
+      if (separator == offset || separator >= bytes.size || bytes[separator] != ' '.code.toByte()) {
+        throw IOException("Malformed PAX record length.")
+      }
+      val lengthText = String(bytes, offset, separator - offset, Charsets.US_ASCII)
+      val recordLength = lengthText.toLongOrNull()
+        ?: throw IOException("PAX record length is outside the supported range.")
+      if (recordLength <= (separator - offset + 4).toLong()) {
+        throw IOException("PAX record is too short.")
+      }
+      val recordEndLong = offset.toLong() + recordLength
+      if (recordEndLong > bytes.size.toLong()) {
+        throw IOException("Truncated PAX record.")
+      }
+      val recordEnd = recordEndLong.toInt()
+      if (bytes[recordEnd - 1] != '\n'.code.toByte()) {
+        throw IOException("PAX record is missing its newline terminator.")
+      }
+      val valueStart = separator + 1
+      val record = String(bytes, valueStart, recordEnd - valueStart - 1, Charsets.UTF_8)
+      if (record.indexOf('\u0000') >= 0) throw IOException("PAX record contains a NUL byte.")
+      val equals = record.indexOf('=')
+      if (equals <= 0) throw IOException("Malformed PAX key/value record.")
+      val key = record.substring(0, equals)
+      if (key.any { !(it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '_' || it == '-') }) {
+        throw IOException("Invalid PAX key.")
+      }
+      map[key] = record.substring(equals + 1)
+      offset = recordEnd
     }
     return map
+  }
+
+  private fun parsePaxSize(value: String): Long {
+    if (value.isEmpty() || value.any { it !in '0'..'9' }) {
+      throw IOException("PAX size must be a non-negative decimal integer.")
+    }
+    return value.toLongOrNull()
+      ?: throw IOException("PAX size exceeds the supported integer range.")
   }
 
   private fun entryName(h: ByteArray): String {

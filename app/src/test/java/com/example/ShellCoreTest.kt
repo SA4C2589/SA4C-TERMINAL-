@@ -59,6 +59,23 @@ class ShellCoreTest {
     write(ByteArray((512 - text.length % 512) % 512))
   }
 
+  private fun paxRecord(key: String, value: String): String {
+    val body = "$key=$value\n"
+    var length = body.toByteArray().size + 2
+    while (true) {
+      val updated = body.toByteArray().size + length.toString().length + 1
+      if (updated == length) return "$length $body"
+      length = updated
+    }
+  }
+
+  private fun ByteArrayOutputStream.pax(payload: String) {
+    val bytes = payload.toByteArray()
+    write(header("PaxHeader", 'x', bytes.size))
+    write(bytes)
+    write(ByteArray((512 - bytes.size % 512) % 512))
+  }
+
   @Test
   fun `extracts files and symlinks and blocks escapes`() {
     val data =
@@ -131,6 +148,40 @@ class ShellCoreTest {
     assertEquals("../lib/libc.so", Files.readSymbolicLink(File(out, "bin/libc.so").toPath()).toString())
     assertFalse(Files.exists(File(out, "escape").toPath()))
     assertTrue("escaping relative symlink should be reported as skipped", result.skipped >= 1)
+  }
+
+  @Test
+  fun `validates PAX record framing and numeric size overrides`() {
+    val validArchive = tarGz {
+      pax(paxRecord("path", "top/renamed.txt") + paxRecord("size", "4"))
+      write(header("top/original.txt", '0', 0))
+      write("data".toByteArray())
+      write(ByteArray(508))
+    }
+    val validOut = Files.createTempDirectory("tar-pax-valid").toFile()
+    TarGz.extract(validArchive.inputStream(), validOut, fs, stripComponents = 1)
+    assertEquals("data", File(validOut, "renamed.txt").readText())
+    assertFalse(File(validOut, "original.txt").exists())
+
+    val malformedLengthArchive = tarGz {
+      pax("8 path=x\n")
+      write(header("top/file.txt", '0', 0))
+    }
+    val malformedLengthResult = runCatching {
+      TarGz.extract(malformedLengthArchive.inputStream(), Files.createTempDirectory("tar-pax-length").toFile(), fs)
+    }
+    assertTrue("PAX records with inconsistent lengths must be rejected", malformedLengthResult.isFailure)
+
+    for (invalidSize in listOf("-1", "+1", "9223372036854775808")) {
+      val invalidSizeArchive = tarGz {
+        pax(paxRecord("size", invalidSize))
+        write(header("top/file.txt", '0', 0))
+      }
+      val invalidSizeResult = runCatching {
+        TarGz.extract(invalidSizeArchive.inputStream(), Files.createTempDirectory("tar-pax-size").toFile(), fs)
+      }
+      assertTrue("invalid PAX size '$invalidSize' must be rejected", invalidSizeResult.isFailure)
+    }
   }
 
   @Test
