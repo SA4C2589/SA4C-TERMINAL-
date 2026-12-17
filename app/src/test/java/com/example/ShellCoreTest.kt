@@ -118,6 +118,22 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `allows safe relative symlinks and skips relative targets escaping the rootfs`() {
+    val data = tarGz {
+      write(header("top/bin/libc.so", '2', 0, "../lib/libc.so"))
+      write(header("top/escape", '2', 0, "../../outside.txt"))
+    }
+    val out = Files.createTempDirectory("tar-relative-symlinks").toFile()
+
+    val result = TarGz.extract(data.inputStream(), out, fs, stripComponents = 1)
+
+    assertTrue(Files.isSymbolicLink(File(out, "bin/libc.so").toPath()))
+    assertEquals("../lib/libc.so", Files.readSymbolicLink(File(out, "bin/libc.so").toPath()).toString())
+    assertFalse(Files.exists(File(out, "escape").toPath()))
+    assertTrue("escaping relative symlink should be reported as skipped", result.skipped >= 1)
+  }
+
+  @Test
   fun `extracts a valid hard link from an earlier regular file`() {
     val data = tarGz {
       file("top/etc/source.txt", "trusted")

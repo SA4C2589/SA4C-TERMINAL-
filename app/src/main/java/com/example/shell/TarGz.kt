@@ -145,7 +145,10 @@ object TarGz {
           }
         }
         '2' -> {
-          if (!prepareParent(root, target, fs) || !removeExistingTarget(root, target, fs)) {
+          if (!prepareParent(root, target, fs) ||
+            !isSafeSymlinkTarget(root, target, linkName) ||
+            !removeExistingTarget(root, target, fs)
+          ) {
             skipped++
           } else {
             fs.symlink(linkName, target)
@@ -201,6 +204,19 @@ object TarGz {
   private fun isInside(root: File, f: File): Boolean {
     val p = f.absoluteFile.toPath().normalize()
     return p.startsWith(root.toPath())
+  }
+
+  /**
+   * Absolute symlink targets are valid Linux-rootfs paths (PRoot interprets them in the guest
+   * root). Relative targets must remain within the extracted rootfs when resolved from the link.
+   */
+  private fun isSafeSymlinkTarget(root: File, link: File, linkName: String): Boolean {
+    if (linkName.isEmpty() || linkName.indexOf('\u0000') >= 0) return false
+    val target = File(linkName)
+    if (target.isAbsolute) return true
+    val parent = link.parentFile ?: return false
+    val resolved = parent.toPath().resolve(target.toPath()).normalize()
+    return resolved.startsWith(root.toPath())
   }
 
   /** Removes an existing entry without following a symbolic link at the destination. */
