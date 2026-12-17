@@ -448,7 +448,11 @@ object TarGz {
       if (recordLength <= (separator - offset + 4).toLong()) {
         throw IOException("PAX record is too short.")
       }
-      val recordEndLong = offset.toLong() + recordLength
+      val recordEndLong = try {
+        Math.addExact(offset.toLong(), recordLength)
+      } catch (_: ArithmeticException) {
+        throw IOException("PAX record end exceeds the supported integer range.")
+      }
       if (recordEndLong > bytes.size.toLong()) {
         throw IOException("Truncated PAX record.")
       }
