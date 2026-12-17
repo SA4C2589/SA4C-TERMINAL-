@@ -103,6 +103,9 @@ internal object OneShotShellProcessRunner {
       writer.joinQuietly(500L)
       reader.joinQuietly(1_000L)
       if (reader.isAlive) {
+        synchronized(outputLock) {
+          outputTruncated = true
+        }
         runCatching { process.inputStream.close() }
         reader.interrupt()
       }
