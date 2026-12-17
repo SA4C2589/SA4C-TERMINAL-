@@ -140,7 +140,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 ## Task register — current work
 
 | D11-T105 | Treat a cancellation request at the extraction-loop boundary as an extraction failure instead of returning a successful partial result; add regression tests for pre-cancelled extraction and cancellation between entries. | `a4cf440354ebcfb2dfb84f1025a6707118326954`, `9df87bcd374cbf8f69acc80c3b1737da1337655c` | Complete. GitHub Actions run #184 (`50002414435`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including the pre-cancelled extraction and between-entry cancellation regressions. No APK build; physical Android archive extraction remains unverified. |
-| D11-T106 | Make GNU long-name/link and PAX metadata body reads cancellation-aware, including metadata padding; add a regression test proving cancellation during metadata parsing fails without publishing files. | `6c3da5e807b79bc299368034749de829f2406b04`, `8209d757304d30470959ab1a519400a5561fc4f1` | In Progress. Run #185 (`50003017745`) passed for the initial change, but review found GNU long-link (`K`) and global PAX (`g`) metadata reads were not yet cancellation-aware. Follow-up code and regression tests cover both; validation is running in Actions run #186 (`50003551793`). |
+| D11-T106 | Make GNU long-name/link and PAX metadata body reads cancellation-aware, including metadata padding; add regression coverage proving cancellation during metadata parsing fails without publishing files. | `6c3da5e807b79bc299368034749de829f2406b04`, `8209d757304d30470959ab1a519400a5561fc4f1` | Complete. GitHub Actions run #186 (`50003551793`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including cancellation coverage for GNU long-name (`L`), GNU long-link (`K`), local PAX (`x`), and global PAX (`g`) metadata. No APK build; physical Android archive extraction remains unverified. |
 
 | D11-T104 | Make TAR extraction cancellation responsive during large entry-body copies and payload skips; abort incomplete work with cleanup, and add JVM regression coverage proving cancelled files are not published. | `5a122a60db991ba32e9c33a75098cdb872f2dae3`, `4b4dbe4b3ae820c2e1a8662695d728a6b6553899` | Complete. GitHub Actions run #182 (`50001427636`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including cancellation during a large TAR body copy and staged-output cleanup. No APK build; physical Android archive extraction remains unverified. |
 
@@ -170,10 +170,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 105
+- Completed task rows credited toward the milestone: 106
 - Target: 120
-- Remaining completed tasks: 15
+- Remaining completed tasks: 14
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
