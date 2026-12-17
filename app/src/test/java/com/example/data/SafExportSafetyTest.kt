@@ -195,6 +195,40 @@ class SafExportSafetyTest {
   }
 
   @Test
+  fun providerFlushFailureDeletesIncompleteDocumentAndClosesStream() {
+    val root = Files.createTempDirectory("sa4c-saf-export-flush-failure").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("exported") }
+      var documentExists = false
+      var deleted = false
+      var closeAttempted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          documentExists = true
+          object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun flush() {
+              throw IOException("simulated provider flush failure")
+            }
+            override fun close() {
+              closeAttempted = true
+            }
+          }
+        },
+        {
+          deleted = true
+          documentExists = false
+        },
+      )
+      assertFalse(ok)
+      assertTrue(closeAttempted)
+      assertTrue(deleted)
+      assertFalse(documentExists)
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
   fun providerCloseFailureDeletesIncompleteDocument() {
     val root = Files.createTempDirectory("sa4c-saf-export-close-failure").toFile()
     try {
