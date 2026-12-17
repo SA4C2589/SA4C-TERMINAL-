@@ -3,6 +3,12 @@ name: Build SA4C native runtime packages
 # Builds the upstream package sources for this app's package name and publishes an apt repository in the
 # release "apt-aarch64". Empty "packages" builds the base bootstrap; do that first.
 on:
+  push:
+    branches:
+      - second-edition
+    paths:
+      - .github/workflows/build-packages.yml
+      - .github/workflows/build-apk.yml
   workflow_dispatch:
     inputs:
       packages:
@@ -12,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: apt-repo
@@ -232,3 +239,14 @@ jobs:
           dpkg-scanpackages --multiversion . /dev/null > Packages
           gzip -9kf Packages
           upload Packages Packages.gz
+
+      - name: Trigger APK build after fresh bootstrap publication
+        if: ${{ inputs.packages == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run build-apk.yml --ref second-edition \
+            -f confirm_final_build=true \
+            -f build_type=debug
+          echo "Dispatched APK build using the freshly published SA4C bootstrap."

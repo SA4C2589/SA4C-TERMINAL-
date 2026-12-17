@@ -43,8 +43,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p app/src/main/assets
-          gh release download apt-aarch64 -p bootstrap-aarch64.zip -D app/src/main/assets \
-            || { echo "::error::SA4C native bootstrap is missing. Run 'Build SA4C native runtime packages' first."; exit 1; }
+          gh release download apt-aarch64 -p bootstrap-aarch64.zip -p bootstrap-manifest.json -D app/src/main/assets \
+            || { echo "::error::SA4C bootstrap or manifest is missing. Build the base bootstrap first."; exit 1; }
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path("app/src/main/assets")
+          manifest = json.loads((root / "bootstrap-manifest.json").read_text())
+          archive = root / "bootstrap-aarch64.zip"
+          entry = next((item for item in manifest.get("files", []) if item.get("name") == archive.name), None)
+          if manifest.get("app_package") != "com.sa4c.liton" or not entry:
+              sys.exit("Bootstrap manifest does not identify the SA4C app package and archive")
+          data = archive.read_bytes()
+          if len(data) != entry.get("size") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+              sys.exit("Bootstrap archive does not match its published manifest")
+          print("Verified SA4C bootstrap manifest, size and SHA-256.")
+          PY
           mkdir -p /tmp/sa4c-bootstrap-check
           unzip -t app/src/main/assets/bootstrap-aarch64.zip
           unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
