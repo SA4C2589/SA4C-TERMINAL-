@@ -9,14 +9,44 @@ out="${2:-$HOME/$d-backup-$(date +%Y%m%d).tar.gz}"
 case "$out" in "$ROOT"/*) echo "Backup destination must be outside the Linux rootfs." >&2; exit 1 ;; esac
 tmp="${out}.partial.$$"
 [ ! -e "$tmp" ] || { echo "Temporary backup already exists: $tmp" >&2; exit 1; }
+
+# Track each direct helper process so a timeout signal can stop it and discard
+# the partial archive before the parent process runner returns.
+child_pid=
+cleanup() {
+  status="$1"
+  trap - HUP INT TERM
+  if [ -n "$child_pid" ]; then
+    kill "$child_pid" 2>/dev/null || :
+    wait "$child_pid" 2>/dev/null || :
+    child_pid=
+  fi
+  rm -f "$tmp"
+  exit "$status"
+}
+trap 'cleanup 129' HUP
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
+
+run_child() {
+  "$@" &
+  child_pid=$!
+  wait "$child_pid"
+  status=$?
+  child_pid=
+  return "$status"
+}
+
 echo "Backing up $d rootfs to $out..."
-if tar -C "$ROOT" -czf "$tmp" . && gzip -t "$tmp"; then
-  if mv -f "$tmp" "$out"; then
+if run_child tar -C "$ROOT" -czf "$tmp" . && run_child gzip -t "$tmp"; then
+  if run_child mv -f "$tmp" "$out"; then
+    trap - HUP INT TERM
     echo "Backup completed: $out"
     echo "Note: shared home files are not included."
     exit 0
   fi
 fi
+trap - HUP INT TERM
 rm -f "$tmp"
 echo "Backup failed; incomplete output was discarded." >&2
 exit 1
