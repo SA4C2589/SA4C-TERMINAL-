@@ -69,6 +69,33 @@ class OneShotShellProcessRunnerTest {
   }
 
   @Test
+  fun timeoutCleansUpBlockedStandardInputWriter() {
+    val result = OneShotShellProcessRunner.run(
+      command = listOf(shell, "-c", "exec sleep 5"),
+      workDir = File("."),
+      environment = emptyMap(),
+      stdin = ByteArray(4 * 1024 * 1024),
+      timeoutMillis = 150L,
+    )
+
+    assertTrue(result.timedOut)
+    val deadline = System.nanoTime() + 1_000_000_000L
+    while (
+      Thread.getAllStackTraces().keys.any {
+        it.name == "sa4c-one-shot-stdin" && it.isAlive
+      } && System.nanoTime() < deadline
+    ) {
+      Thread.sleep(10L)
+    }
+    assertFalse(
+      "The stdin writer must not remain alive after timeout cleanup.",
+      Thread.getAllStackTraces().keys.any {
+        it.name == "sa4c-one-shot-stdin" && it.isAlive
+      },
+    )
+  }
+
+  @Test
   fun reportsTruncatedOutputWhenInheritedPipeOutlivesDirectChild() {
     val result = OneShotShellProcessRunner.run(
       command = listOf(shell, "-c", "(sleep 3) & printf 'ready'"),
