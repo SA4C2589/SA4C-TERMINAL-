@@ -207,7 +207,7 @@ class ShellCoreTest {
       h[fieldOffset + 1] = 0x28
       for (i in 148 until 156) h[i] = ' '.code.toByte()
       val checksum = h.sumOf { it.toInt() and 0xFF }
-      "%06o\\u0000 ".format(checksum).toByteArray().copyInto(h, 148)
+      "%06o\u0000 ".format(checksum).toByteArray().copyInto(h, 148)
       return h
     }
 
