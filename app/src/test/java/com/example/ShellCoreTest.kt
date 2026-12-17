@@ -176,6 +176,30 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects malformed UTF-8 in PAX metadata instead of replacing invalid bytes`() {
+    val body = " path=".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + byteArrayOf('\\n'.code.toByte())
+    var recordLength = body.size + 2
+    while (true) {
+      val updated = body.size + recordLength.toString().length + 1
+      if (updated == recordLength) break
+      recordLength = updated
+    }
+    val payload = "$recordLength ".toByteArray() + body
+    val archive = tarGz {
+      write(header("PaxHeader", 'x', payload.size))
+      write(payload)
+      write(ByteArray((512 - payload.size % 512) % 512))
+      write(header("fallback.txt", '0', 0))
+    }
+    val out = Files.createTempDirectory("tar-pax-invalid-utf8").toFile()
+
+    val result = runCatching { TarGz.extract(archive.inputStream(), out, fs) }
+
+    assertTrue("malformed UTF-8 PAX metadata must reject the archive", result.isFailure)
+    assertTrue("invalid metadata must not publish the fallback entry", out.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
   fun `rejects negative strip-components before creating the destination`() {
     val parent = Files.createTempDirectory("tar-negative-strip").toFile()
     val out = File(parent, "not-created")
