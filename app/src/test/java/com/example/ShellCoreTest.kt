@@ -176,6 +176,38 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects gzip archives with a corrupt trailer after the tar end marker`() {
+    val validArchive = tarGz {
+      file("verified.txt", "complete")
+    }
+    val corruptTrailer = validArchive.copyOf().apply {
+      this[lastIndex] = (this[lastIndex].toInt() xor 0x01).toByte()
+    }
+    val out = Files.createTempDirectory("tar-corrupt-gzip-trailer").toFile()
+
+    val result = runCatching {
+      TarGz.extract(corruptTrailer.inputStream(), out, fs)
+    }
+
+    assertTrue("gzip trailer corruption must be detected after the tar end marker", result.isFailure)
+  }
+
+  @Test
+  fun `rejects gzip archives truncated before their trailer is complete`() {
+    val validArchive = tarGz {
+      file("truncated-trailer.txt", "complete")
+    }
+    val truncatedArchive = validArchive.copyOf(validArchive.size - 4)
+    val out = Files.createTempDirectory("tar-truncated-gzip-trailer").toFile()
+
+    val result = runCatching {
+      TarGz.extract(truncatedArchive.inputStream(), out, fs)
+    }
+
+    assertTrue("truncated gzip trailer must not be accepted as a complete archive", result.isFailure)
+  }
+
+  @Test
   fun `rejects malformed UTF-8 in PAX metadata instead of replacing invalid bytes`() {
     val body = " path=".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + byteArrayOf(0x0A.toByte())
     var recordLength = body.size + 2
