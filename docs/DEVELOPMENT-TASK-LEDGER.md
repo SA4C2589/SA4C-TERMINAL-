@@ -139,6 +139,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
+| D11-T107 | Make TAR hard-link copies cancellation-aware and failure-safe: stage the copied target, preserve any existing destination until the copy succeeds, and add regression coverage for cancellation and cleanup. | `0a9681e75dc517ac42e98dae44fdb6fa95be0a44`, `6f9375a0b221720b974b6e17dbf4a4869c43160f` | In Progress. Source and regression test are committed; awaiting Android source compilation and JVM/Robolectric validation. Physical Android archive extraction remains unverified. |
 | D11-T105 | Treat a cancellation request at the extraction-loop boundary as an extraction failure instead of returning a successful partial result; add regression tests for pre-cancelled extraction and cancellation between entries. | `a4cf440354ebcfb2dfb84f1025a6707118326954`, `9df87bcd374cbf8f69acc80c3b1737da1337655c` | Complete. GitHub Actions run #184 (`50002414435`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including the pre-cancelled extraction and between-entry cancellation regressions. No APK build; physical Android archive extraction remains unverified. |
 | D11-T106 | Make GNU long-name/link and PAX metadata body reads cancellation-aware, including metadata padding; add regression coverage proving cancellation during metadata parsing fails without publishing files. | `6c3da5e807b79bc299368034749de829f2406b04`, `8209d757304d30470959ab1a519400a5561fc4f1` | Complete. GitHub Actions run #186 (`50003551793`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including cancellation coverage for GNU long-name (`L`), GNU long-link (`K`), local PAX (`x`), and global PAX (`g`) metadata. No APK build; physical Android archive extraction remains unverified. |
 
@@ -174,6 +175,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 14
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
