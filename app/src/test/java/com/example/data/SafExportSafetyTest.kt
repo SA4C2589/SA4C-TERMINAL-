@@ -2,6 +2,8 @@ package com.example.data
 
 import java.io.File
 import java.nio.file.Files
+import java.io.IOException
+import java.io.OutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -156,6 +158,71 @@ class SafExportSafetyTest {
       assertFalse(ok)
       assertTrue(deleted)
       assertFalse(destination.exists())
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
+  fun providerWriteFailureDeletesIncompleteDocument() {
+    val root = Files.createTempDirectory("sa4c-saf-export-write-failure").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("exported") }
+      var documentExists = false
+      var deleted = false
+      var streamClosed = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          documentExists = true
+          object : OutputStream() {
+            override fun write(value: Int) {
+              throw IOException("simulated provider write failure")
+            }
+            override fun close() {
+              streamClosed = true
+            }
+          }
+        },
+        {
+          deleted = true
+          documentExists = false
+        },
+      )
+      assertFalse(ok)
+      assertTrue(streamClosed)
+      assertTrue(deleted)
+      assertFalse(documentExists)
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
+  fun providerCloseFailureDeletesIncompleteDocument() {
+    val root = Files.createTempDirectory("sa4c-saf-export-close-failure").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("exported") }
+      var documentExists = false
+      var deleted = false
+      var closeAttempted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          documentExists = true
+          object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun close() {
+              closeAttempted = true
+              throw IOException("simulated provider close failure")
+            }
+          }
+        },
+        {
+          deleted = true
+          documentExists = false
+        },
+      )
+      assertFalse(ok)
+      assertTrue(closeAttempted)
+      assertTrue(deleted)
+      assertFalse(documentExists)
     } finally { root.deleteRecursively() }
   }
 }
