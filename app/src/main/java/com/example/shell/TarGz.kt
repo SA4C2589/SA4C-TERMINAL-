@@ -351,17 +351,23 @@ object TarGz {
 
     var value = 0L
     var sawDigit = false
+    var started = false
     var ended = false
     for (i in off until off + len) {
       val c = b[i].toInt() and 0xFF
-      if (c == 0 || c == ' '.code) {
+      if (c == 0) {
         ended = true
+        continue
+      }
+      if (c == ' '.code) {
+        if (started) ended = true
         continue
       }
       if (c < '0'.code || c > '7'.code || ended) {
         throw IOException("Invalid octal tar numeric field.")
       }
       sawDigit = true
+      started = true
       try {
         value = Math.addExact(Math.multiplyExact(value, 8L), (c - '0'.code).toLong())
       } catch (_: ArithmeticException) {
@@ -369,4 +375,5 @@ object TarGz {
       }
     }
     return if (sawDigit) value else 0L
-  }}
+  }
+}

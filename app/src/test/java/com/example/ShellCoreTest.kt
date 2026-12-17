@@ -135,9 +135,9 @@ class ShellCoreTest {
 
   @Test
   fun `rejects overflowing base256 tar sizes and block padding overflow`() {
-    fun base256Header(name: String, value: ByteArray): ByteArray {
+    fun base256Header(name: String, value: ByteArray, type: Char = '0'): ByteArray {
       require(value.size == 12)
-      val h = header(name, '0', 0)
+      val h = header(name, type, 0)
       value.copyInto(h, 124)
       for (i in 148 until 156) h[i] = ' '.code.toByte()
       val sum = h.sumOf { it.toInt() and 0xFF }
@@ -165,12 +165,24 @@ class ShellCoreTest {
     }
     assertTrue("base-256 values that overflow Long must be rejected", overflowResult.isFailure)
 
+    val malformedOctal = header("bad-octal.txt", '0', 0).apply {
+      this[124] = '8'.code.toByte()
+      for (i in 148 until 156) this[i] = ' '.code.toByte()
+      val sum = sumOf { it.toInt() and 0xFF }
+      "%06o\\u0000 ".format(sum).toByteArray().copyInto(this, 148)
+    }
+    val malformedArchive = tarGz { write(malformedOctal) }
+    val malformedResult = runCatching {
+      TarGz.extract(malformedArchive.inputStream(), Files.createTempDirectory("tar-bad-octal").toFile(), fs)
+    }
+    assertTrue("invalid octal digits must be rejected", malformedResult.isFailure)
+
     val maxValue = ByteArray(12).apply {
       this[0] = 0x80.toByte()
-      for (i in 4 until 12) this[i] = 0xFF.toByte()
-      this[11] = 0x7F
+      this[4] = 0x7F
+      for (i in 5 until 12) this[i] = 0xFF.toByte()
     }
-    val paddingArchive = tarGz { write(base256Header("padding.txt", maxValue)) }
+    val paddingArchive = tarGz { write(base256Header("padding.txt", maxValue, type = '2')) }
     val paddingResult = runCatching {
       TarGz.extract(
         paddingArchive.inputStream(),
