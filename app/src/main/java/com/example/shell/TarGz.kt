@@ -144,7 +144,7 @@ object TarGz {
         '5' -> {
           // Directory entries can carry a body in malformed or non-standard archives; consume it
           // before processing the next header so the tar stream remains correctly aligned.
-          skipFully(tar, padded(size))
+          skipFully(tar, padded(size), shouldContinue)
           if (!prepareParent(root, target, fs)) {
             skipped++
           } else {
@@ -176,7 +176,7 @@ object TarGz {
             fs.symlink(linkName, target)
             links++
           }
-          skipFully(tar, padded(size))
+          skipFully(tar, padded(size), shouldContinue)
         }
         '1' -> {
           val src = File(root, stripPath(linkName, stripComponents))
@@ -194,13 +194,13 @@ object TarGz {
           } else {
             skipped++
           }
-          skipFully(tar, padded(size))
+          skipFully(tar, padded(size), shouldContinue)
         }
         '0',
         '\u0000',
         '7' -> {
           if (!prepareParent(root, target, fs)) {
-            skipFully(tar, padded(size))
+            skipFully(tar, padded(size), shouldContinue)
             skipped++
           } else {
             val temporary = File.createTempFile(".sa4c-", ".partial", target.parentFile)
@@ -225,7 +225,7 @@ object TarGz {
           }
         }
         else -> {
-          skipFully(tar, padded(size))
+          skipFully(tar, padded(size), shouldContinue)
           skipped++
         }
       }
