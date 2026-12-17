@@ -2,6 +2,7 @@ package com.example.data
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
@@ -73,13 +74,15 @@ class OneShotShellProcessRunnerTest {
 
   @Test
   fun interruptionForceStopsChildAndPreservesInterruptStatus() {
+    val workDir = Files.createTempDirectory("sa4c-interrupt-test").toFile()
+    val pidFile = File(workDir, "child.pid")
     val failure = AtomicReference<Throwable?>()
     val interruptPreserved = AtomicBoolean(false)
     val worker = Thread {
       try {
         OneShotShellProcessRunner.run(
-          command = listOf(shell, "-c", "exec sleep 5"),
-          workDir = File("."),
+          command = listOf(shell, "-c", "printf '%s' \"\\$\\$\" > child.pid; exec sleep 5"),
+          workDir = workDir,
           environment = emptyMap(),
           timeoutMillis = 10_000L,
         )
@@ -90,14 +93,32 @@ class OneShotShellProcessRunnerTest {
       }
     }
 
-    worker.start()
-    Thread.sleep(200L)
-    worker.interrupt()
-    worker.join(3_000L)
+    try {
+      worker.start()
+      val startupDeadline = System.nanoTime() + 2_000_000_000L
+      while (!pidFile.exists() && System.nanoTime() < startupDeadline) {
+        Thread.sleep(10L)
+      }
+      assertTrue("Child must publish its PID before the runner is interrupted.", pidFile.isFile)
+      val childPid = pidFile.readText().toLong()
 
-    assertFalse("Interrupted runner must finish after stopping its child.", worker.isAlive)
-    assertTrue(failure.get() is IOException)
-    assertTrue("Caller interrupt status must be restored.", interruptPreserved.get())
+      worker.interrupt()
+      worker.join(3_000L)
+
+      assertFalse("Interrupted runner must finish after stopping its child.", worker.isAlive)
+      assertTrue(failure.get() is IOException)
+      assertTrue("Caller interrupt status must be restored.", interruptPreserved.get())
+      assertFalse(
+        "The direct child process must be terminated before the runner returns.",
+        ProcessHandle.of(childPid).map { it.isAlive }.orElse(false),
+      )
+    } finally {
+      if (worker.isAlive) {
+        worker.interrupt()
+        worker.join(3_000L)
+      }
+      workDir.deleteRecursively()
+    }
   }
 
   @Test
