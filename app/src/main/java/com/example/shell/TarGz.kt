@@ -60,7 +60,8 @@ object TarGz {
     var paxSize = -1L
     val globalPax = HashMap<String, String>()
 
-    while (shouldContinue()) {
+    while (true) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
       if (!readBlock(tar, header)) break
       if (header.all { it == 0.toByte() }) break // end-of-archive marker
       if (!InstallSafety.isValidTarHeaderChecksum(header)) {

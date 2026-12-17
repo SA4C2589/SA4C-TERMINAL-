@@ -362,6 +362,40 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `reports cancellation before extraction instead of returning success`() {
+    val archive = tarGz { file("before.txt", "content") }
+    val out = Files.createTempDirectory("tar-cancel-before").toFile()
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), out, fs, shouldContinue = { false })
+    }
+
+    assertTrue("pre-cancelled extraction must fail", result.isFailure)
+    assertTrue("pre-cancelled extraction must not publish files", out.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
+  fun `reports cancellation between entries instead of returning a partial success result`() {
+    val archive = tarGz {
+      file("first.txt", "complete")
+      file("second.txt", "must-not-appear")
+    }
+    val out = Files.createTempDirectory("tar-cancel-between").toFile()
+    var checks = 0
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), out, fs, shouldContinue = {
+        checks++
+        checks < 2
+      })
+    }
+
+    assertTrue("cancellation between entries must fail extraction", result.isFailure)
+    assertEquals("complete", File(out, "first.txt").readText())
+    assertFalse("later entries must not be processed", File(out, "second.txt").exists())
+  }
+
+  @Test
   fun `parses alpine release index`() {
     val yaml =
       "-\n  flavor: alpine-minirootfs\n  iso: alpine-minirootfs-3.22.1-aarch64.tar.gz\n  sha256: ABCD\n"
