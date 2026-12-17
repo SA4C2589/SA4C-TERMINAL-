@@ -59,10 +59,14 @@ class LinuxEnvironmentBackup(
       throw IOException("A previous recovery backup already exists. Preserve it before importing another backup.")
     }
 
-    staging.deleteRecursively()
-    if (!staging.mkdirs() && !staging.isDirectory) {
-      throw IOException("Could not create the restore staging directory.")
+    if (staging.exists()) {
+      throw IOException("A previous restore staging directory already exists. Inspect or move it before importing another backup.")
     }
+    // mkdir() is atomic for this path: only clean up a directory created by this invocation.
+    if (!staging.mkdir()) {
+      throw IOException("Could not create the restore staging directory; it may already exist.")
+    }
+    val ownsStaging = true
 
     try {
       val input = context.contentResolver.openInputStream(source)
@@ -95,7 +99,7 @@ class LinuxEnvironmentBackup(
         throw IOException("Could not activate the imported environment; the previous environment was restored.")
       }
     } catch (e: Exception) {
-      staging.deleteRecursively()
+      if (ownsStaging) staging.deleteRecursively()
       throw e
     }
   }

@@ -94,6 +94,27 @@ class LinuxEnvironmentBackupTest {
   }
 
   @Test
+  fun `preserves an interrupted restore staging directory and its contents`() {
+    val (temp, installer, backup) = fixture()
+    try {
+      createInstalledRoot(installer)
+      val staging = File(installer.rootfsDir(Distro.DEBIAN).parentFile, "debian.restore-staging")
+      staging.mkdirs()
+      File(staging, "recovery-note.txt").writeText("keep-staging-data")
+
+      org.junit.Assert.assertThrows(IOException::class.java) {
+        backup.restore(Distro.DEBIAN, Uri.fromFile(writeArchive(temp)))
+      }
+
+      assertEquals("keep-staging-data", File(staging, "recovery-note.txt").readText())
+      assertEquals("before-import", File(installer.rootfsDir(Distro.DEBIAN), "etc/sa4c.conf").readText())
+      assertFalse(File(installer.rootfsDir(Distro.DEBIAN).parentFile, "debian.pre-restore-backup").exists())
+    } finally {
+      temp.deleteRecursively()
+    }
+  }
+
+  @Test
   fun `rejects a backup for another distro without changing the active rootfs`() {
     val (temp, installer, backup) = fixture()
     try {
@@ -107,6 +128,7 @@ class LinuxEnvironmentBackupTest {
       val active = installer.rootfsDir(Distro.DEBIAN)
       assertEquals("before-import", File(active, "etc/sa4c.conf").readText())
       assertFalse(File(active.parentFile, "debian.pre-restore-backup").exists())
+      assertFalse(File(active.parentFile, "debian.restore-staging").exists())
     } finally {
       temp.deleteRecursively()
     }
