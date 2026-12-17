@@ -139,7 +139,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
-| D11-T103 | Preserve an existing regular-file destination while a replacement tar entry is staged; remove or replace the old target only after the complete body and padding have been read, and test truncated replacement cleanup. | `fe3aa724b0c19272ca6d024833f3869c3f028552` | In Progress. Android JVM CI run #180 (`50000871334`) is running Android source compilation and the full JVM/Robolectric suite; do not credit until it succeeds. |
+| D11-T103 | Preserve an existing regular-file destination while a replacement tar entry is staged; remove or replace the old target only after the complete body and padding have been read, and test truncated replacement cleanup. | `fe3aa724b0c19272ca6d024833f3869c3f028552` | Complete. GitHub Actions run #180 (`50000871334`) succeeded: Android source compilation and the full JVM/Robolectric unit-test suite passed, including truncated replacement preservation and temporary-file cleanup coverage. No APK build; physical Android archive extraction remains unverified. |
 
 
 | D11-T102 | Extract regular tar files into a temporary sibling and publish only after the complete payload and padding are read; clean temporary output on failure and test truncated-body cleanup. | `830e00acb39075b540be1d63ec501334c3389f7f` | Complete. GitHub Actions run #179 (`50000290191`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including truncated-body cleanup coverage. No APK build; physical Android archive extraction remains unverified. |
@@ -165,10 +165,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 102
+- Completed task rows credited toward the milestone: 103
 - Target: 120
-- Remaining completed tasks: 18
+- Remaining completed tasks: 17
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
