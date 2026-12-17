@@ -176,6 +176,30 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `requires two consecutive zero blocks to terminate a tar archive`() {
+    val singleZeroBlock = ByteArrayOutputStream().apply {
+      write(header("single-marker.txt", '0', 0))
+      write(ByteArray(512))
+    }.toByteArray()
+    val singleOut = Files.createTempDirectory("tar-single-end-marker").toFile()
+    val singleResult = runCatching {
+      TarGz.extract(singleZeroBlock.inputStream(), singleOut, fs, decompress = { it })
+    }
+    assertTrue("a single zero block is not a complete tar end marker", singleResult.isFailure)
+
+    val interruptedEndMarker = ByteArrayOutputStream().apply {
+      write(header("interrupted-marker.txt", '0', 0))
+      write(ByteArray(512))
+      write(header("unexpected-after-marker.txt", '0', 0))
+    }.toByteArray()
+    val interruptedOut = Files.createTempDirectory("tar-interrupted-end-marker").toFile()
+    val interruptedResult = runCatching {
+      TarGz.extract(interruptedEndMarker.inputStream(), interruptedOut, fs, decompress = { it })
+    }
+    assertTrue("the second end-marker block must also be zero-filled", interruptedResult.isFailure)
+  }
+
+  @Test
   fun `rejects empty and unterminated tar streams`() {
     val emptyOut = Files.createTempDirectory("tar-empty-stream").toFile()
     val emptyResult = runCatching {
