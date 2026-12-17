@@ -504,7 +504,15 @@ object TarGz {
   private fun cString(b: ByteArray, off: Int, len: Int): String {
     var end = off
     while (end < off + len && b[end] != 0.toByte()) end++
-    return String(b, off, end - off, Charsets.UTF_8)
+    return try {
+      Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(b, off, end - off))
+        .toString()
+    } catch (_: CharacterCodingException) {
+      throw IOException("Tar header text is not valid UTF-8.")
+    }
   }
 
   private fun parseNumeric(b: ByteArray, off: Int, len: Int): Long {
