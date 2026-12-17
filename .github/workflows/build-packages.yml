@@ -8,7 +8,6 @@ on:
       - second-edition
     paths:
       - .github/workflows/build-packages.yml
-      - .github/workflows/build-apk.yml
   workflow_dispatch:
     inputs:
       packages:
@@ -147,7 +146,9 @@ jobs:
           try:
               with zipfile.ZipFile(archive, "r") as src, zipfile.ZipFile(tmp, "w") as dst:
                   for info in src.infolist():
-                      data = src.read(info.filename)
+                      # Read this exact ZIP entry; archives may contain duplicate filenames.
+                      # Reading by filename can repeatedly return the last duplicate and leave stale paths.
+                      data = src.read(info)
                       # Rebrand textual payloads only. Never alter binary executables/libraries.
                       if b"\0" not in data:
                           for old, new in replacements.items():
