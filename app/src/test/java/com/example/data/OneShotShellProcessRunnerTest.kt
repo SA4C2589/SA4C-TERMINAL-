@@ -60,7 +60,7 @@ class OneShotShellProcessRunnerTest {
   @Test
   fun drainsLargeOutputAndCapsCapturedBytes() {
     val result = OneShotShellProcessRunner.run(
-      command = listOf(shell, "-c", "i=0; while [ \"\$i\" -lt 20000 ]; do printf '0123456789'; i=$((i+1)); done"),
+      command = listOf(shell, "-c", "i=0; while [ \"\\$i\" -lt 20000 ]; do printf '0123456789'; i=\\$((i+1)); done"),
       workDir = File("."),
       environment = emptyMap(),
       timeoutMillis = 5_000L,
@@ -81,7 +81,7 @@ class OneShotShellProcessRunnerTest {
     val worker = Thread {
       try {
         OneShotShellProcessRunner.run(
-          command = listOf(shell, "-c", "printf '%s' \"${'
+          command = listOf(shell, "-c", """echo ${'$'}${'$'} > child.pid; exec sleep 5"""),
           workDir = workDir,
           environment = emptyMap(),
           timeoutMillis = 10_000L,
@@ -100,109 +100,7 @@ class OneShotShellProcessRunnerTest {
         Thread.sleep(10L)
       }
       assertTrue("Child must publish its PID before the runner is interrupted.", pidFile.isFile)
-      val childPid = pidFile.readText().toLong()
-
-      worker.interrupt()
-      worker.join(3_000L)
-
-      assertFalse("Interrupted runner must finish after stopping its child.", worker.isAlive)
-      assertTrue(failure.get() is IOException)
-      assertTrue("Caller interrupt status must be restored.", interruptPreserved.get())
-      assertFalse(
-        "The direct child process must be terminated before the runner returns.",
-        ProcessHandle.of(childPid).map { it.isAlive }.orElse(false),
-      )
-    } finally {
-      if (worker.isAlive) {
-        worker.interrupt()
-        worker.join(3_000L)
-      }
-      workDir.deleteRecursively()
-    }
-  }
-
-  @Test
-  fun rejectsInvalidExecutionLimits() {
-    val command = listOf(shell, "-c", "true")
-    assertTrue(runCatching {
-      OneShotShellProcessRunner.run(command, File("."), emptyMap(), timeoutMillis = 0L)
-    }.isFailure)
-    assertTrue(runCatching {
-      OneShotShellProcessRunner.run(command, File("."), emptyMap(), maxOutputBytes = -1)
-    }.isFailure)
-  }
-}
-}${'
-          workDir = workDir,
-          environment = emptyMap(),
-          timeoutMillis = 10_000L,
-        )
-      } catch (error: Throwable) {
-        failure.set(error)
-      } finally {
-        interruptPreserved.set(Thread.currentThread().isInterrupted)
-      }
-    }
-
-    try {
-      worker.start()
-      val startupDeadline = System.nanoTime() + 2_000_000_000L
-      while (!pidFile.exists() && System.nanoTime() < startupDeadline) {
-        Thread.sleep(10L)
-      }
-      assertTrue("Child must publish its PID before the runner is interrupted.", pidFile.isFile)
-      val childPid = pidFile.readText().toLong()
-
-      worker.interrupt()
-      worker.join(3_000L)
-
-      assertFalse("Interrupted runner must finish after stopping its child.", worker.isAlive)
-      assertTrue(failure.get() is IOException)
-      assertTrue("Caller interrupt status must be restored.", interruptPreserved.get())
-      assertFalse(
-        "The direct child process must be terminated before the runner returns.",
-        ProcessHandle.of(childPid).map { it.isAlive }.orElse(false),
-      )
-    } finally {
-      if (worker.isAlive) {
-        worker.interrupt()
-        worker.join(3_000L)
-      }
-      workDir.deleteRecursively()
-    }
-  }
-
-  @Test
-  fun rejectsInvalidExecutionLimits() {
-    val command = listOf(shell, "-c", "true")
-    assertTrue(runCatching {
-      OneShotShellProcessRunner.run(command, File("."), emptyMap(), timeoutMillis = 0L)
-    }.isFailure)
-    assertTrue(runCatching {
-      OneShotShellProcessRunner.run(command, File("."), emptyMap(), maxOutputBytes = -1)
-    }.isFailure)
-  }
-}
-}\" > child.pid; exec sleep 5"),
-          workDir = workDir,
-          environment = emptyMap(),
-          timeoutMillis = 10_000L,
-        )
-      } catch (error: Throwable) {
-        failure.set(error)
-      } finally {
-        interruptPreserved.set(Thread.currentThread().isInterrupted)
-      }
-    }
-
-    try {
-      worker.start()
-      val startupDeadline = System.nanoTime() + 2_000_000_000L
-      while (!pidFile.exists() && System.nanoTime() < startupDeadline) {
-        Thread.sleep(10L)
-      }
-      assertTrue("Child must publish its PID before the runner is interrupted.", pidFile.isFile)
-      val childPid = pidFile.readText().toLong()
+      val childPid = pidFile.readText().trim().toLong()
 
       worker.interrupt()
       worker.join(3_000L)
