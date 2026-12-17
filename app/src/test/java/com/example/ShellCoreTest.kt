@@ -305,6 +305,43 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `checks cancellation immediately before publishing empty regular and hard-link entries`() {
+    val regularArchive = tarGz { write(header("empty.txt", '0', 0)) }
+    val regularOut = Files.createTempDirectory("tar-empty-regular-cancel").toFile()
+    val regularPrevious = File(regularOut, "empty.txt")
+    regularPrevious.writeText("previous")
+    var regularChecks = 0
+    val regularResult = runCatching {
+      TarGz.extract(regularArchive.inputStream(), regularOut, fs, shouldContinue = {
+        regularChecks++
+        regularChecks < 2
+      })
+    }
+    assertTrue("empty regular entry must observe cancellation before publication", regularResult.isFailure)
+    assertEquals("previous", regularPrevious.readText())
+    assertEquals(setOf("empty.txt"), regularOut.listFiles().orEmpty().map { it.name }.toSet())
+
+    val hardLinkArchive = tarGz {
+      write(header("source.txt", '0', 0))
+      write(header("copy.txt", '1', 0, "source.txt"))
+    }
+    val hardLinkOut = Files.createTempDirectory("tar-empty-hardlink-cancel").toFile()
+    val hardLinkPrevious = File(hardLinkOut, "copy.txt")
+    hardLinkPrevious.writeText("previous")
+    var hardLinkChecks = 0
+    val hardLinkResult = runCatching {
+      TarGz.extract(hardLinkArchive.inputStream(), hardLinkOut, fs, shouldContinue = {
+        hardLinkChecks++
+        hardLinkChecks < 4
+      })
+    }
+    assertTrue("empty hard-link entry must observe cancellation before publication", hardLinkResult.isFailure)
+    assertTrue("source entry should have completed", File(hardLinkOut, "source.txt").exists())
+    assertEquals("previous", hardLinkPrevious.readText())
+    assertEquals(setOf("source.txt", "copy.txt"), hardLinkOut.listFiles().orEmpty().map { it.name }.toSet())
+  }
+
+  @Test
   fun `cancels during a hard-link copy and preserves the previous destination`() {
     val payload = "x".repeat(128 * 1024)
     val archive = tarGz {
