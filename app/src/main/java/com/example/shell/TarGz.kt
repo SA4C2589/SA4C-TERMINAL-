@@ -78,8 +78,15 @@ object TarGz {
         throw EOFException("Tar archive is missing its end-of-archive marker.")
       }
       if (header.all { it == 0.toByte() }) {
+        // POSIX tar archives terminate with two consecutive zero-filled records.
+        val endMarker = ByteArray(BLOCK)
+        if (!readBlock(tar, endMarker, shouldContinue)) {
+          throw EOFException("Tar archive is missing its second end-of-archive block.")
+        }
+        if (endMarker.any { it != 0.toByte() }) {
+          throw IOException("Tar archive has an invalid second end-of-archive block.")
+        }
         // Drain the decompressed stream so GZIPInputStream validates its CRC and size trailer.
-        // Returning at the tar marker alone can otherwise accept a corrupt or truncated gzip file.
         drainToEnd(tar, shouldContinue)
         break
       }
