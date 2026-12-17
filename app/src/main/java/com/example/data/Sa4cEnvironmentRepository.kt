@@ -455,7 +455,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun listWorkspaceFiles(relativeSubPath: String = ""): List<WorkspaceFile> {
     val target =
       if (relativeSubPath.isBlank()) homeDir else File(homeDir, relativeSubPath).canonicalFile
-    if (!target.absolutePath.startsWith(homeDir.canonicalPath) || !target.exists()) {
+    if (!CanonicalPathPolicy.isWithin(homeDir, target) || !target.exists()) {
       return emptyList()
     }
     return (target.listFiles() ?: emptyArray())
@@ -475,7 +475,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun readWorkspaceFile(relativePath: String): String {
     val base = if (relativePath.startsWith("rootfs/")) context.filesDir else homeDir
     val file = File(base, relativePath).canonicalFile
-    if (!file.absolutePath.startsWith(base.canonicalPath) || !file.exists() || file.isDirectory) {
+    if (!CanonicalPathPolicy.isWithin(base, file) || !file.exists() || file.isDirectory) {
       return ""
     }
     return file.readText()
@@ -492,13 +492,13 @@ class Sa4cEnvironmentRepository(private val context: Context) {
 
   fun createWorkspaceFolder(relativePath: String): Boolean {
     val dir = File(homeDir, relativePath).canonicalFile
-    if (!dir.absolutePath.startsWith(homeDir.canonicalPath)) return false
+    if (!CanonicalPathPolicy.isWithin(homeDir, dir)) return false
     return dir.mkdirs()
   }
 
   fun deleteWorkspaceEntry(relativePath: String): Boolean {
     val target = File(homeDir, relativePath).canonicalFile
-    if (!target.absolutePath.startsWith(homeDir.canonicalPath) || target == homeDir) return false
+    if (!CanonicalPathPolicy.isWithin(homeDir, target) || target == homeDir) return false
     return target.deleteRecursively()
   }
 
@@ -512,8 +512,8 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     val homeCanon = homeDir.canonicalFile
     val filesCanon = context.filesDir.canonicalFile
     return when {
-      target.path.startsWith(homeCanon.path) -> target.path.removePrefix(homeCanon.path).trimStart('/')
-      target.path.startsWith(filesCanon.path) -> target.path.removePrefix(filesCanon.path).trimStart('/')
+      CanonicalPathPolicy.isWithin(homeCanon, target) -> target.path.removePrefix(homeCanon.path).trimStart('/')
+      CanonicalPathPolicy.isWithin(filesCanon, target) -> target.path.removePrefix(filesCanon.path).trimStart('/')
       else -> fileName.trimStart('/')
     }
   }
