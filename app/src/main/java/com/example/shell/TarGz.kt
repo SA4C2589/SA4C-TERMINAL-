@@ -54,7 +54,7 @@ object TarGz {
       throw IOException("Extraction destination must be a directory.")
     }
     val root = destDir.canonicalFile
-    val tar = decompress(input.buffered(64 * 1024))
+    val tar = decompress(progressSafe(input).buffered(64 * 1024))
     val header = ByteArray(BLOCK)
     var files = 0
     var dirs = 0
@@ -345,6 +345,25 @@ object TarGz {
   }
 
   /**
+   * Normalizes zero-length bulk reads before buffering or decompression, whose implementations
+   * may otherwise interpret a temporary zero as end-of-stream.
+   */
+  private fun progressSafe(input: InputStream): InputStream =
+    object : InputStream() {
+      override fun read(): Int = input.read()
+
+      override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        val count = input.read(buffer, offset, length)
+        if (count != 0) return count
+        val single = input.read()
+        if (single < 0) return -1
+        buffer[offset] = single.toByte()
+        return 1
+      }
+    }
+
+  /**
    * Makes progress even for InputStreams that temporarily return zero from a non-empty bulk read.
    * The single-byte fallback prevents extraction loops from spinning forever on such streams.
    */
@@ -400,7 +419,7 @@ object TarGz {
     val buf = ByteArray(4096)
     while (left > 0) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
+      val n = readProgress(input, buf, 0, minOf(left, buf.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       bos.write(buf, 0, n)
       left -= n
