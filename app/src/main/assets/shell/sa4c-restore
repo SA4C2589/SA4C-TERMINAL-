@@ -14,6 +14,7 @@ for path in "$ROOT" "$STAGE" "$BACKUP"; do
 done
 [ -d "$PARENT" ] || { echo "Linux data directory not found." >&2; exit 1; }
 [ ! -e "$BACKUP" ] || { echo "A previous recovery backup exists at $BACKUP; preserve or move it before retrying." >&2; exit 1; }
+[ ! -e "$STAGE" ] || { echo "A previous restore staging directory exists at $STAGE; inspect or move it before retrying." >&2; exit 1; }
 gzip -t "$f" || { echo "Backup gzip integrity check failed." >&2; exit 1; }
 # Reject absolute paths and parent-directory traversal before extraction.
 if ! tar -tzf "$f" | awk '
@@ -30,7 +31,6 @@ if ! tar -tzf "$f" | awk '
   echo "Backup archive is unsafe or missing the SA4C install marker." >&2
   exit 1
 fi
-rm -rf "$STAGE"
 mkdir -p "$STAGE" || { echo "Could not create restore staging directory." >&2; exit 1; }
 if ! tar -xzf "$f" -C "$STAGE"; then
   rm -rf "$STAGE"
