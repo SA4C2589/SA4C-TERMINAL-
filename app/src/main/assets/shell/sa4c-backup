@@ -8,20 +8,37 @@ ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
 out="${2:-$HOME/$d-backup-$(date +%Y%m%d).tar.gz}"
 case "$out" in "$ROOT"/*) echo "Backup destination must be outside the Linux rootfs." >&2; exit 1 ;; esac
 tmp="${out}.partial.$$"
+fifo="${tmp}.fifo"
 [ ! -e "$tmp" ] || { echo "Temporary backup already exists: $tmp" >&2; exit 1; }
+[ ! -e "$fifo" ] || { echo "Temporary backup pipe already exists: $fifo" >&2; exit 1; }
+if ! mkfifo "$fifo"; then
+  echo "Could not create temporary backup pipe." >&2
+  exit 1
+fi
 
-# Track each direct helper process so a timeout signal can stop it and discard
-# the partial archive before the parent process runner returns.
+# Keep tar and gzip as separate, directly tracked processes. Using tar -czf
+# would make tar spawn gzip internally, leaving that compression child outside
+# the process runner's direct-child cleanup boundary.
+tar_pid=
+gzip_pid=
 child_pid=
 cleanup() {
   status="$1"
   trap - HUP INT TERM
-  if [ -n "$child_pid" ]; then
-    kill "$child_pid" 2>/dev/null || :
-    wait "$child_pid" 2>/dev/null || :
-    child_pid=
-  fi
-  rm -f "$tmp"
+  for pid in "$tar_pid" "$gzip_pid" "$child_pid"; do
+    if [ -n "$pid" ]; then
+      kill "$pid" 2>/dev/null || :
+    fi
+  done
+  for pid in "$tar_pid" "$gzip_pid" "$child_pid"; do
+    if [ -n "$pid" ]; then
+      wait "$pid" 2>/dev/null || :
+    fi
+  done
+  tar_pid=
+  gzip_pid=
+  child_pid=
+  rm -f "$tmp" "$fifo"
   exit "$status"
 }
 trap 'cleanup 129' HUP
@@ -38,15 +55,28 @@ run_child() {
 }
 
 echo "Backing up $d rootfs to $out..."
-if run_child tar -C "$ROOT" -czf "$tmp" . && run_child gzip -t "$tmp"; then
+gzip < "$fifo" > "$tmp" &
+gzip_pid=$!
+tar -C "$ROOT" -cf - . > "$fifo" &
+tar_pid=$!
+
+tar_status=0
+gzip_status=0
+wait "$tar_pid" || tar_status=$?
+tar_pid=
+wait "$gzip_pid" || gzip_status=$?
+gzip_pid=
+
+if [ "$tar_status" -eq 0 ] && [ "$gzip_status" -eq 0 ] && run_child gzip -t "$tmp"; then
   if run_child mv -f "$tmp" "$out"; then
     trap - HUP INT TERM
+    rm -f "$fifo"
     echo "Backup completed: $out"
     echo "Note: shared home files are not included."
     exit 0
   fi
 fi
 trap - HUP INT TERM
-rm -f "$tmp"
+rm -f "$tmp" "$fifo"
 echo "Backup failed; incomplete output was discarded." >&2
 exit 1
