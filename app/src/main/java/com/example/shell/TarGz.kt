@@ -344,11 +344,24 @@ object TarGz {
     }
   }
 
+  /**
+   * Makes progress even for InputStreams that temporarily return zero from a non-empty bulk read.
+   * The single-byte fallback prevents extraction loops from spinning forever on such streams.
+   */
+  private fun readProgress(input: InputStream, buffer: ByteArray, offset: Int, length: Int): Int {
+    val count = input.read(buffer, offset, length)
+    if (count != 0) return count
+    val single = input.read()
+    if (single < 0) return -1
+    buffer[offset] = single.toByte()
+    return 1
+  }
+
   private fun readBlock(input: InputStream, buf: ByteArray, shouldContinue: () -> Boolean): Boolean {
     var off = 0
     while (off < buf.size) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      val n = input.read(buf, off, buf.size - off)
+      val n = readProgress(input, buf, off, buf.size - off)
       if (n < 0) return if (off == 0) false else throw EOFException("Truncated tar header")
       off += n
     }
@@ -360,7 +373,7 @@ object TarGz {
     val sink = ByteArray(8192)
     while (left > 0) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      val n = input.read(sink, 0, minOf(left, sink.size.toLong()).toInt())
+      val n = readProgress(input, sink, 0, minOf(left, sink.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       left -= n
     }
@@ -371,7 +384,7 @@ object TarGz {
     val buf = ByteArray(64 * 1024)
     while (left > 0) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
+      val n = readProgress(input, buf, 0, minOf(left, buf.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       out.write(buf, 0, n)
       left -= n

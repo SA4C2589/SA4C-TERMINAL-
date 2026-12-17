@@ -145,6 +145,37 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `extracts archives when bulk stream reads temporarily return zero`() {
+    val rawArchive = ByteArrayOutputStream().apply {
+      write(header("zero-read.txt", '0', 4))
+      write("data".toByteArray())
+      write(ByteArray(508))
+      write(ByteArray(1024))
+    }.toByteArray()
+    val intermittentInput = object : java.io.InputStream() {
+      private val delegate = rawArchive.inputStream()
+      private var returnZero = true
+
+      override fun read(): Int = delegate.read()
+
+      override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (returnZero) {
+          returnZero = false
+          return 0
+        }
+        returnZero = true
+        return delegate.read(buffer, offset, length)
+      }
+    }
+    val out = Files.createTempDirectory("tar-zero-read").toFile()
+
+    val result = TarGz.extract(intermittentInput, out, fs, decompress = { it })
+
+    assertEquals(1, result.files)
+    assertEquals("data", File(out, "zero-read.txt").readText())
+  }
+
+  @Test
   fun `rejects negative strip-components before creating the destination`() {
     val parent = Files.createTempDirectory("tar-negative-strip").toFile()
     val out = File(parent, "not-created")
