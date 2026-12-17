@@ -35,7 +35,7 @@ object RootBridge {
     ) {
       val exited =
         try {
-          exitCode
+          proc.exitValue()
           true
         } catch (_: IllegalThreadStateException) {
           false
@@ -141,7 +141,7 @@ object RootBridge {
       val exitCode = result.exitCode ?: -1
       val ok = exitCode == 0
       val lines =
-        if (out.isEmpty()) listOf("[root exit=${proc.exitValue()}]" to if (ok) TerminalLineKind.SUCCESS else TerminalLineKind.ERROR)
+        if (out.isEmpty()) listOf("[root exit=$exitCode]" to if (ok) TerminalLineKind.SUCCESS else TerminalLineKind.ERROR)
         else out.map { it to if (ok) TerminalLineKind.OUTPUT else TerminalLineKind.WARNING }
       ok to lines
     } catch (e: Exception) {
