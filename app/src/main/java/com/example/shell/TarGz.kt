@@ -74,7 +74,9 @@ object TarGz {
 
     while (true) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      if (!readBlock(tar, header, shouldContinue)) break
+      if (!readBlock(tar, header, shouldContinue)) {
+        throw EOFException("Tar archive is missing its end-of-archive marker.")
+      }
       if (header.all { it == 0.toByte() }) {
         // Drain the decompressed stream so GZIPInputStream validates its CRC and size trailer.
         // Returning at the tar marker alone can otherwise accept a corrupt or truncated gzip file.
