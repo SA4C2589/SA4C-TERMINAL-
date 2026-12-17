@@ -199,7 +199,7 @@ object TarGz {
         '0',
         '\u0000',
         '7' -> {
-          if (!prepareParent(root, target, fs) || !removeExistingTarget(root, target, fs)) {
+          if (!prepareParent(root, target, fs)) {
             skipFully(tar, padded(size))
             skipped++
           } else {
@@ -209,11 +209,16 @@ object TarGz {
               FileOutputStream(temporary).use { out -> copyExact(tar, out, size) }
               skipFully(tar, padded(size) - size)
               fs.chmod(temporary, mode or 0x180) // owner rw at least
-              if (!temporary.renameTo(target)) {
-                throw IOException("Unable to publish extracted archive entry.")
+              // Keep an existing destination intact until the replacement payload is complete.
+              if (!removeExistingTarget(root, target, fs)) {
+                skipped++
+              } else {
+                if (!temporary.renameTo(target)) {
+                  throw IOException("Unable to publish extracted archive entry.")
+                }
+                published = true
+                files++
               }
-              published = true
-              files++
             } finally {
               if (!published) temporary.delete()
             }

@@ -332,12 +332,14 @@ class ShellCoreTest {
     }.toByteArray()
 
     val out = Files.createTempDirectory("tar-truncated").toFile()
+    val existing = File(out, "partial.txt")
+    existing.writeText("previous complete content")
     val result = runCatching {
       TarGz.extract(compressed.inputStream(), out, fs)
     }
     assertTrue("truncated tar body must be rejected", result.isFailure)
-    assertFalse("truncated entry must not be published as a partial file", File(out, "partial.txt").exists())
-    assertTrue("temporary extraction files must be cleaned up", out.listFiles().orEmpty().isEmpty())
+    assertEquals("previous complete content", existing.readText())
+    assertTrue("temporary extraction files must be cleaned up", out.listFiles().orEmpty().toList() == listOf(existing))
   }
 
   @Test
