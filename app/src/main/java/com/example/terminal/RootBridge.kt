@@ -1,6 +1,6 @@
 package com.example.terminal
 
-import android.os.Build
+import com.example.data.OneShotShellProcessRunner
 import android.os.SystemClock
 import com.example.model.TerminalLineKind
 import java.io.File
@@ -34,7 +34,7 @@ object RootBridge {
     ) {
       val exited =
         try {
-          proc.exitValue()
+          exitCode
           true
         } catch (_: IllegalThreadStateException) {
           false
@@ -124,18 +124,21 @@ object RootBridge {
         "Root binary (su) is no longer available — command was not executed." to TerminalLineKind.WARNING
       )
     return try {
-      val pb = ProcessBuilder(suBin, "-c", command)
-      pb.directory(workDir)
-      pb.redirectErrorStream(true)
-      val proc = pb.start()
-      val finished = waitForProcess(proc, 12, TimeUnit.SECONDS)
-      if (!finished) {
-        forceStopProcess(proc)
-        val out = proc.inputStream.bufferedReader().use { it.readLines() }
+      val result = OneShotShellProcessRunner.run(
+        command = listOf(suBin, "-c", command),
+        workDir = workDir,
+        environment = System.getenv(),
+        timeoutMillis = 12_000L,
+      )
+      val out = result.output.lineSequence().filter { it.isNotEmpty() }.toList()
+      if (result.timedOut) {
         return false to (out.map { it to TerminalLineKind.OUTPUT } + ("su command timed out after 12s" to TerminalLineKind.WARNING))
       }
-      val out = proc.inputStream.bufferedReader().use { it.readLines() }
-      val ok = proc.exitValue() == 0
+      if (result.outputTruncated) {
+        return false to (out.map { it to TerminalLineKind.OUTPUT } + ("su command output truncated at 1 MiB" to TerminalLineKind.WARNING))
+      }
+      val exitCode = result.exitCode ?: -1
+      val ok = exitCode == 0
       val lines =
         if (out.isEmpty()) listOf("[root exit=${proc.exitValue()}]" to if (ok) TerminalLineKind.SUCCESS else TerminalLineKind.ERROR)
         else out.map { it to if (ok) TerminalLineKind.OUTPUT else TerminalLineKind.WARNING }
