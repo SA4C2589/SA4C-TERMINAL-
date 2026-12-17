@@ -69,6 +69,20 @@ class OneShotShellProcessRunnerTest {
   }
 
   @Test
+  fun reportsTruncatedOutputWhenInheritedPipeOutlivesDirectChild() {
+    val result = OneShotShellProcessRunner.run(
+      command = listOf(shell, "-c", "(sleep 3) & printf 'ready'"),
+      workDir = File("."),
+      environment = emptyMap(),
+      timeoutMillis = 2_000L,
+    )
+
+    assertEquals("ready", result.output)
+    assertFalse(result.timedOut)
+    assertTrue("An output pipe that remains open past the bounded drain window must be reported as truncated.", result.outputTruncated)
+  }
+
+  @Test
   fun writesAndClosesChildStandardInput() {
     val result = OneShotShellProcessRunner.run(
       command = listOf(shell, "-c", "cat"),
