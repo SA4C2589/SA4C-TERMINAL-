@@ -2,6 +2,7 @@ package com.example.shell
 
 import android.content.Context
 import android.net.Uri
+import com.example.data.OneShotShellProcessRunner
 import java.io.File
 import java.io.IOException
 
@@ -26,18 +27,22 @@ class LinuxEnvironmentBackup(
     if (archive.exists() && !archive.delete()) throw IOException("Could not prepare a temporary backup file.")
 
     try {
-      val process = ProcessBuilder("/system/bin/sh", script.absolutePath, distro.id, archive.absolutePath)
-        .redirectErrorStream(true)
-        .apply {
-          environment()["SA4C_PREFIX"] = installer.prefixDir.absolutePath
-          environment()["HOME"] = installer.homeDir.absolutePath
-          environment()["PATH"] = "/system/bin:/system/xbin:/vendor/bin"
-        }
-        .start()
-      val output = process.inputStream.bufferedReader().use { it.readText() }
-      val exitCode = process.waitFor()
-      if (exitCode != 0 || !archive.isFile || archive.length() == 0L) {
-        throw IOException(output.lineSequence().lastOrNull { it.isNotBlank() } ?: "Backup creation failed.")
+      val result = OneShotShellProcessRunner.run(
+        command = listOf("/system/bin/sh", script.absolutePath, distro.id, archive.absolutePath),
+        workDir = context.filesDir,
+        environment = mapOf(
+          "SA4C_PREFIX" to installer.prefixDir.absolutePath,
+          "HOME" to installer.homeDir.absolutePath,
+          "PATH" to "/system/bin:/system/xbin:/vendor/bin",
+        ),
+        timeoutMillis = LinuxBackupProcessPolicy.TIMEOUT_MILLIS,
+        maxOutputBytes = LinuxBackupProcessPolicy.MAX_OUTPUT_BYTES,
+      )
+      if (result.timedOut) {
+        throw IOException(LinuxBackupProcessPolicy.timeoutMessage())
+      }
+      if (result.exitCode != 0 || !archive.isFile || archive.length() == 0L) {
+        throw IOException(LinuxBackupProcessPolicy.failureMessage(result))
       }
 
       val target = context.contentResolver.openOutputStream(destination, "w")
@@ -194,3 +199,21 @@ class LinuxEnvironmentBackup(
     return root
   }
 }
+
+/** Bounded execution and diagnostic policy for rootfs backup helper processes. */
+internal object LinuxBackupProcessPolicy {
+  const val TIMEOUT_MILLIS = 30L * 60L * 1000L
+  const val MAX_OUTPUT_BYTES = 64 * 1024
+
+  fun timeoutMessage(): String = "Backup creation timed out after 30 minutes."
+
+  fun failureMessage(result: OneShotShellProcessRunner.Result): String {
+    return result.output.lineSequence().lastOrNull { it.isNotBlank() }
+      ?: if (result.outputTruncated) {
+        "Backup creation failed; diagnostic output was truncated."
+      } else {
+        "Backup creation failed."
+      }
+  }
+}
+
