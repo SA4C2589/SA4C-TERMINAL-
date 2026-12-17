@@ -58,6 +58,7 @@ object TarGz {
     var paxName: String? = null
     var paxLink: String? = null
     var paxSize = -1L
+    val globalPax = HashMap<String, String>()
 
     while (shouldContinue()) {
       if (!readBlock(tar, header)) break
@@ -70,7 +71,8 @@ object TarGz {
 
       val type = header[156].toInt().toChar()
       var size = parseNumeric(header, 124, 12)
-      if (paxSize >= 0 && (type == '0' || type == '\u0000')) size = paxSize
+      val effectivePaxSize = if (paxSize >= 0L) paxSize else globalPax["size"]?.let { parsePaxSize(it) } ?: -1L
+      if (effectivePaxSize >= 0 && (type == '0' || type == '\u0000')) size = effectivePaxSize
       if (size < 0L || size > maxEntryBytes) throw IOException("Archive entry size is invalid or exceeds the safety limit.")
       if (expandedBytes > maxExpandedBytes - size) throw IOException("Archive exceeds the expanded-size safety limit.")
       expandedBytes += size
@@ -98,14 +100,24 @@ object TarGz {
           continue
         }
         'g' -> {
-          val globalPax = parsePax(readString(tar, size, trim = false))
-          globalPax["size"]?.let { parsePaxSize(it) }
+          val updates = parsePax(readString(tar, size, trim = false))
+          for ((key, value) in updates) {
+            if (value.isEmpty()) {
+              globalPax.remove(key)
+            } else {
+              if ((key == "path" || key == "linkpath") && value.indexOf('\u0000') >= 0) {
+                throw IOException("Invalid global PAX path value.")
+              }
+              if (key == "size") parsePaxSize(value)
+              globalPax[key] = value
+            }
+          }
           continue
         }
       }
 
-      var name = longName ?: paxName ?: entryName(header)
-      val linkName = longLink ?: paxLink ?: cString(header, 157, 100)
+      var name = longName ?: paxName ?: globalPax["path"] ?: entryName(header)
+      val linkName = longLink ?: paxLink ?: globalPax["linkpath"] ?: cString(header, 157, 100)
       longName = null
       longLink = null
       paxName = null

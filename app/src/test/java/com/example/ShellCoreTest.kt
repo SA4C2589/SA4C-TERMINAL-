@@ -69,9 +69,9 @@ class ShellCoreTest {
     }
   }
 
-  private fun ByteArrayOutputStream.pax(payload: String) {
+  private fun ByteArrayOutputStream.pax(payload: String, type: Char = 'x') {
     val bytes = payload.toByteArray()
-    write(header("PaxHeader", 'x', bytes.size))
+    write(header("PaxHeader", type, bytes.size))
     write(bytes)
     write(ByteArray((512 - bytes.size % 512) % 512))
   }
@@ -148,6 +148,33 @@ class ShellCoreTest {
     assertEquals("../lib/libc.so", Files.readSymbolicLink(File(out, "bin/libc.so").toPath()).toString())
     assertFalse(Files.exists(File(out, "escape").toPath()))
     assertTrue("escaping relative symlink should be reported as skipped", result.skipped >= 1)
+  }
+
+  @Test
+  fun `applies persistent global PAX values and local overrides`() {
+    val archive = tarGz {
+      pax(paxRecord("path", "top/global.txt") + paxRecord("size", "4"), type = 'g')
+      write(header("top/first.txt", '0', 0))
+      write("data".toByteArray())
+      write(ByteArray(508))
+
+      pax(paxRecord("path", "top/local.txt") + paxRecord("size", "3"))
+      write(header("top/second.txt", '0', 0))
+      write("xyz".toByteArray())
+      write(ByteArray(509))
+
+      pax(paxRecord("path", "") + paxRecord("size", ""), type = 'g')
+      write(header("top/ordinary.txt", '0', 2))
+      write("ok".toByteArray())
+      write(ByteArray(510))
+    }
+    val out = Files.createTempDirectory("tar-pax-global").toFile()
+    TarGz.extract(archive.inputStream(), out, fs, stripComponents = 1)
+    assertEquals("data", File(out, "global.txt").readText())
+    assertEquals("xyz", File(out, "local.txt").readText())
+    assertEquals("ok", File(out, "ordinary.txt").readText())
+    assertFalse(File(out, "first.txt").exists())
+    assertFalse(File(out, "second.txt").exists())
   }
 
   @Test
