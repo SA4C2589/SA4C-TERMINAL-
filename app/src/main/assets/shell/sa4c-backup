@@ -30,7 +30,7 @@ case "$canonical_destination" in
     exit 1
     ;;
 esac
-tmp="${out}.partial.$"
+tmp="${out}.partial.$$"
 fifo="${tmp}.fifo"
 [ ! -e "$tmp" ] || { echo "Temporary backup already exists: $tmp" >&2; exit 1; }
 [ ! -e "$fifo" ] || { echo "Temporary backup pipe already exists: $fifo" >&2; exit 1; }
