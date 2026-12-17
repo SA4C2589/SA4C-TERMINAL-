@@ -6,6 +6,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.util.zip.GZIPInputStream
 
 /** Platform-specific filesystem operations that plain java.io cannot do on Android (API 24+). */
@@ -425,7 +428,15 @@ object TarGz {
       left -= n
     }
     skipFully(input, padded(size) - size, shouldContinue)
-    val text = bos.toString("UTF-8")
+    val text = try {
+      Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bos.toByteArray()))
+        .toString()
+    } catch (_: CharacterCodingException) {
+      throw IOException("Tar metadata is not valid UTF-8.")
+    }
     return if (trim) text.trimEnd('\u0000', '\n') else text
   }
 
