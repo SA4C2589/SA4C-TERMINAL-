@@ -34,6 +34,27 @@ if sh "$BACKUP_SCRIPT" debian "$TMP/output-link.tar.gz" >/dev/null 2>&1; then
 fi
 grep -qx 'original-config' "$ROOT/etc/sa4c.conf"
 
+# Restore rejects a symlink archive input.
+ln -s "$TMP/debian.tar.gz" "$TMP/backup-link.tar.gz"
+if sh "$RESTORE_SCRIPT" debian "$TMP/backup-link.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlink backup input was accepted" >&2
+  exit 1
+fi
+
+# Restore rejects symlinked staging and recovery paths without touching targets.
+ln -s "$TMP/private/distro/debian" "$TMP/private/distro/debian.restore-staging"
+if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlink staging path was accepted" >&2
+  exit 1
+fi
+rm "$TMP/private/distro/debian.restore-staging"
+ln -s "$TMP/private/distro/debian" "$TMP/private/distro/debian.pre-restore-backup"
+if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlink recovery path was accepted" >&2
+  exit 1
+fi
+rm "$TMP/private/distro/debian.pre-restore-backup"
+
 # Restore must replace the environment while preserving the previous rootfs.
 printf 'modified-config\n' > "$ROOT/etc/sa4c.conf"
 sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz"
