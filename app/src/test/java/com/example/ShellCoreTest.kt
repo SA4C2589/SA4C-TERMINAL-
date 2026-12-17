@@ -112,6 +112,20 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects negative strip-components before creating the destination`() {
+    val parent = Files.createTempDirectory("tar-negative-strip").toFile()
+    val out = File(parent, "not-created")
+    val archive = tarGz { file("file.txt", "content") }
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), out, fs, stripComponents = -1)
+    }
+
+    assertTrue("negative strip-components must be rejected", result.isFailure)
+    assertFalse("invalid options must be rejected before creating destination", out.exists())
+  }
+
+  @Test
   fun `rejects archives that exceed entry and expanded data limits`() {
     val data =
       tarGz {
