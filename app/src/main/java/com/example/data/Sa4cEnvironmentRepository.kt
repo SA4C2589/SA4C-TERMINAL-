@@ -484,7 +484,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
   fun writeWorkspaceFile(relativePath: String, content: String): Boolean {
     val base = if (relativePath.startsWith("rootfs/")) context.filesDir else homeDir
     val file = File(base, relativePath).canonicalFile
-    if (!file.absolutePath.startsWith(base.canonicalPath)) return false
+    if (!CanonicalPathPolicy.isWithin(base, file)) return false
     file.parentFile?.mkdirs()
     file.writeText(content)
     return true
