@@ -80,7 +80,7 @@ object TarGz {
 
       when (type) {
         'L' -> {
-          longName = readString(tar, size)
+          longName = readString(tar, size, shouldContinue = shouldContinue)
           continue
         }
         'K' -> {
@@ -88,7 +88,7 @@ object TarGz {
           continue
         }
         'x' -> {
-          val pax = parsePax(readString(tar, size, trim = false))
+          val pax = parsePax(readString(tar, size, trim = false, shouldContinue = shouldContinue))
           pax["path"]?.let {
             if (it.isEmpty() || it.indexOf('\u0000') >= 0) throw IOException("Invalid PAX path value.")
             paxName = it
@@ -327,7 +327,7 @@ object TarGz {
     }
   }
 
-  private fun readString(input: InputStream, size: Long, trim: Boolean = true): String {
+  private fun readString(input: InputStream, size: Long, trim: Boolean = true, shouldContinue: () -> Boolean = { true }): String {
     if (size < 0L || size > 1024L * 1024L) {
       throw IOException("Tar metadata entry exceeds the 1 MiB safety limit.")
     }
@@ -335,12 +335,13 @@ object TarGz {
     var left = size
     val buf = ByteArray(4096)
     while (left > 0) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
       val n = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
       if (n < 0) throw EOFException("Truncated tar body")
       bos.write(buf, 0, n)
       left -= n
     }
-    skipFully(input, padded(size) - size)
+    skipFully(input, padded(size) - size, shouldContinue)
     val text = bos.toString("UTF-8")
     return if (trim) text.trimEnd('\u0000', '\n') else text
   }

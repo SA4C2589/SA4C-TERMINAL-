@@ -362,6 +362,30 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `cancels while reading GNU long-name metadata`() {
+    val longName = "nested/" + "x".repeat(200)
+    val metadata = (longName + "\u0000").toByteArray()
+    val archive = tarGz {
+      write(header("././@LongLink", 'L', metadata.size))
+      write(metadata)
+      write(ByteArray((512 - metadata.size % 512) % 512))
+      file(longName, "content")
+    }
+    val out = Files.createTempDirectory("tar-cancel-metadata").toFile()
+    var checks = 0
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), out, fs, shouldContinue = {
+        checks++
+        checks < 2
+      })
+    }
+
+    assertTrue("cancellation during GNU metadata read must fail extraction", result.isFailure)
+    assertTrue("metadata cancellation must not publish an entry", out.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
   fun `reports cancellation before extraction instead of returning success`() {
     val archive = tarGz { file("before.txt", "content") }
     val out = Files.createTempDirectory("tar-cancel-before").toFile()
