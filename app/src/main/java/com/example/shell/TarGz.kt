@@ -50,6 +50,9 @@ object TarGz {
       throw IOException("Extraction destination must not be a symbolic link.")
     }
     destDir.mkdirs()
+    if (!destDir.isDirectory) {
+      throw IOException("Extraction destination must be a directory.")
+    }
     val root = destDir.canonicalFile
     val tar = decompress(input.buffered(64 * 1024))
     val header = ByteArray(BLOCK)

@@ -130,6 +130,21 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects a regular-file extraction destination without modifying it`() {
+    val parent = Files.createTempDirectory("tar-file-destination").toFile()
+    val destination = File(parent, "not-a-directory")
+    destination.writeText("keep-existing-content")
+    val archive = tarGz { file("file.txt", "must-not-appear") }
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), destination, fs)
+    }
+
+    assertTrue("regular-file destination must be rejected", result.isFailure)
+    assertEquals("existing destination file must remain unchanged", "keep-existing-content", destination.readText())
+  }
+
+  @Test
   fun `rejects negative strip-components before creating the destination`() {
     val parent = Files.createTempDirectory("tar-negative-strip").toFile()
     val out = File(parent, "not-created")
