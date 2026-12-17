@@ -26,6 +26,14 @@ if sh "$BACKUP_SCRIPT" debian "$TMP/rootfs-alias/should-not-exist.tar.gz" >/dev/
 fi
 [ ! -e "$ROOT/should-not-exist.tar.gz" ]
 
+# A symlink used as the output file itself is rejected without touching its target.
+ln -s "$ROOT/etc/sa4c.conf" "$TMP/output-link.tar.gz"
+if sh "$BACKUP_SCRIPT" debian "$TMP/output-link.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlink output file was accepted" >&2
+  exit 1
+fi
+grep -qx 'original-config' "$ROOT/etc/sa4c.conf"
+
 # Restore must replace the environment while preserving the previous rootfs.
 printf 'modified-config\n' > "$ROOT/etc/sa4c.conf"
 sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz"
