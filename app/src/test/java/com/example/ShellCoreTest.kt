@@ -177,7 +177,7 @@ class ShellCoreTest {
 
   @Test
   fun `rejects malformed UTF-8 in PAX metadata instead of replacing invalid bytes`() {
-    val body = " path=".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + byteArrayOf('\\n'.code.toByte())
+    val body = " path=".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + byteArrayOf(0x0A.toByte())
     var recordLength = body.size + 2
     while (true) {
       val updated = body.size + recordLength.toString().length + 1
