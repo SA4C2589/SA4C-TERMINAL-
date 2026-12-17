@@ -139,6 +139,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
+| D11-T110 | Consume declared payloads for TAR symlink and hard-link entries before changing their destinations; stage symlinks for publication and add regressions proving truncated link payloads preserve existing files. | `5e5ad561499744e52d2f8375e6a78517dd396c39`, `7c0cb47073f620f97fd7c3606e4b255707375175` | In Progress. Symlink entries now consume payload before creating a staged link and publish by rename; hard-link entries consume payload before copying/publishing. Added truncated-payload regressions for both link types. Android compilation and JVM/Robolectric validation are pending in CI run #195 (`50007531501`). No APK build; physical Android archive extraction remains unverified. |
 | D11-T109 | Make TAR header reads cancellation-aware even when an input stream returns a partial header across multiple reads; add a regression test proving cancellation during header assembly aborts without publishing files. | `c7a458bd73370b2157f32523cf21046280146369`, `b4672cab0378d60c3e38ec8b37706f148083d279` | Complete. GitHub Actions run #193 (`50006654827`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including the short-reading TAR-header cancellation regression. The pre-existing between-entry cancellation test checkpoint was adjusted for the additional callback check. No APK build; physical Android archive extraction remains unverified. |
 
 | D11-T108 | Check cancellation immediately before publishing staged regular-file and hard-link TAR entries, including zero-byte payloads, so cancellation cannot be skipped when copy/padding loops perform zero iterations; test preservation of existing destinations. | `e9c98c4601958629b743e887ac346c25ff30129c`, `fd27302bbd6ddce69766702b6c82118fdbc2e71a`, `c12df317629f2a9c8c65cd46addce2f24a6dea3d` | Complete. Added pre-publication cancellation checks for staged regular files and hard links, including zero-byte entries, and regression tests proving cancellation preserves previous destinations. GitHub Actions run #191 (`50005613738`) succeeded: Android source compilation and the full JVM/Robolectric test job passed. The existing between-entry cancellation test checkpoint was corrected after run #190 exposed its stale callback threshold. No APK build; physical Android archive extraction remains unverified. |
@@ -178,6 +179,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 11
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
