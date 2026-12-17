@@ -41,6 +41,17 @@ if sh "$RESTORE_SCRIPT" debian "$TMP/backup-link.tar.gz" >/dev/null 2>&1; then
   exit 1
 fi
 
+# Restore rejects a symlinked active root without changing its target.
+mv "$ROOT" "$TMP/root-target"
+ln -s "$TMP/root-target" "$ROOT"
+if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlink rootfs path was accepted" >&2
+  exit 1
+fi
+grep -qx 'original-config' "$TMP/root-target/etc/sa4c.conf"
+rm "$ROOT"
+mv "$TMP/root-target" "$ROOT"
+
 # Restore rejects symlinked staging and recovery paths without touching targets.
 ln -s "$TMP/private/distro/debian" "$TMP/private/distro/debian.restore-staging"
 if sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz" >/dev/null 2>&1; then
