@@ -384,6 +384,44 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `preserves existing destinations when symlink or hard-link payloads are truncated`() {
+    fun compressed(raw: ByteArray): ByteArray =
+      ByteArrayOutputStream().also { output ->
+        GZIPOutputStream(output).use { it.write(raw) }
+      }.toByteArray()
+
+    val symlinkRaw = ByteArrayOutputStream().apply {
+      write(header("link", '2', 4, "target"))
+    }.toByteArray()
+    val symlinkOut = Files.createTempDirectory("tar-truncated-symlink").toFile()
+    val previousLink = File(symlinkOut, "link")
+    previousLink.writeText("previous destination")
+    val symlinkResult = runCatching {
+      TarGz.extract(compressed(symlinkRaw).inputStream(), symlinkOut, fs)
+    }
+    assertTrue("truncated symlink payload must fail extraction", symlinkResult.isFailure)
+    assertEquals("previous destination", previousLink.readText())
+    assertEquals(setOf("link"), symlinkOut.listFiles().orEmpty().map { it.name }.toSet())
+
+    val hardLinkRaw = ByteArrayOutputStream().apply {
+      write(header("source.txt", '0', 7))
+      write("trusted".toByteArray())
+      write(ByteArray(505))
+      write(header("copy.txt", '1', 4, "source.txt"))
+    }.toByteArray()
+    val hardLinkOut = Files.createTempDirectory("tar-truncated-hardlink").toFile()
+    val previousCopy = File(hardLinkOut, "copy.txt")
+    previousCopy.writeText("previous destination")
+    val hardLinkResult = runCatching {
+      TarGz.extract(compressed(hardLinkRaw).inputStream(), hardLinkOut, fs)
+    }
+    assertTrue("truncated hard-link payload must fail extraction", hardLinkResult.isFailure)
+    assertEquals("trusted", File(hardLinkOut, "source.txt").readText())
+    assertEquals("previous destination", previousCopy.readText())
+    assertEquals(setOf("source.txt", "copy.txt"), hardLinkOut.listFiles().orEmpty().map { it.name }.toSet())
+  }
+
+  @Test
   fun `rejects truncated file bodies instead of accepting partial content`() {
     val rawTar = ByteArrayOutputStream().apply {
       write(header("partial.txt", '0', 8))
