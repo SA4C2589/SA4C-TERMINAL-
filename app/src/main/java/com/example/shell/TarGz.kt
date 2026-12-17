@@ -46,6 +46,9 @@ object TarGz {
     require(stripComponents >= 0) {
       "Tar strip-components must not be negative."
     }
+    if (fs.readlink(destDir) != null) {
+      throw IOException("Extraction destination must not be a symbolic link.")
+    }
     destDir.mkdirs()
     val root = destDir.canonicalFile
     val tar = decompress(input.buffered(64 * 1024))
