@@ -139,7 +139,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
-| D11-T105 | Treat a cancellation request at the extraction-loop boundary as an extraction failure instead of returning a successful partial result; add regression tests for pre-cancelled extraction and cancellation between entries. | `a4cf440354ebcfb2dfb84f1025a6707118326954` | In Progress. Source and JVM regression tests are committed. No workflow run was created for this push, and tests have not yet been executed; do not credit until focused test execution/CI validation succeeds. |
+| D11-T105 | Treat a cancellation request at the extraction-loop boundary as an extraction failure instead of returning a successful partial result; add regression tests for pre-cancelled extraction and cancellation between entries. | `a4cf440354ebcfb2dfb84f1025a6707118326954`, `9df87bcd374cbf8f69acc80c3b1737da1337655c` | In Progress. Initial CI run #183 (`50001946631`) compiled sources but failed the new between-entry cancellation test because its callback checkpoint was too early; a Robolectric network-dependent failure also occurred. The callback checkpoint is corrected in the follow-up commit; rerun validation is pending. |
 
 | D11-T104 | Make TAR extraction cancellation responsive during large entry-body copies and payload skips; abort incomplete work with cleanup, and add JVM regression coverage proving cancelled files are not published. | `5a122a60db991ba32e9c33a75098cdb872f2dae3`, `4b4dbe4b3ae820c2e1a8662695d728a6b6553899` | Complete. GitHub Actions run #182 (`50001427636`) succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed, including cancellation during a large TAR body copy and staged-output cleanup. No APK build; physical Android archive extraction remains unverified. |
 
@@ -173,6 +173,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 16
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
