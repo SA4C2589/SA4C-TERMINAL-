@@ -350,8 +350,8 @@ class Sa4cEnvironmentRepository(private val context: Context) {
 
   suspend fun exportWorkspaceFileToSaf(treeUriStr: String, relativePath: String): Boolean =
     withContext(Dispatchers.IO) {
-      val src = File(homeDir, relativePath).canonicalFile
-      if (!src.exists() || src.isDirectory) return@withContext false
+      val src = SafExportPathPolicy.source(homeDir, relativePath)
+        ?: return@withContext false
       val treeUri = Uri.parse(treeUriStr)
       val parentDocUri =
         DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
@@ -362,10 +362,11 @@ class Sa4cEnvironmentRepository(private val context: Context) {
           "application/octet-stream",
           src.name,
         ) ?: return@withContext false
-      context.contentResolver.openOutputStream(createdUri)?.use { out ->
-        src.inputStream().use { inp -> inp.copyTo(out) }
-      }
-      true
+      SafExportFileWriter.copy(
+        src,
+        { context.contentResolver.openOutputStream(createdUri) },
+        { DocumentsContract.deleteDocument(context.contentResolver, createdUri) },
+      )
     }
 
   suspend fun setPackageInstalled(packageId: String, installed: Boolean) {
