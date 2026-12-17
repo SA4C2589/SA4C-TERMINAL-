@@ -1,6 +1,9 @@
 package com.example.data
 
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -66,6 +69,35 @@ class OneShotShellProcessRunnerTest {
     assertEquals(1024, result.output.toByteArray(Charsets.UTF_8).size)
     assertTrue(result.outputTruncated)
     assertFalse(result.timedOut)
+  }
+
+  @Test
+  fun interruptionForceStopsChildAndPreservesInterruptStatus() {
+    val failure = AtomicReference<Throwable?>()
+    val interruptPreserved = AtomicBoolean(false)
+    val worker = Thread {
+      try {
+        OneShotShellProcessRunner.run(
+          command = listOf(shell, "-c", "exec sleep 5"),
+          workDir = File("."),
+          environment = emptyMap(),
+          timeoutMillis = 10_000L,
+        )
+      } catch (error: Throwable) {
+        failure.set(error)
+      } finally {
+        interruptPreserved.set(Thread.currentThread().isInterrupted)
+      }
+    }
+
+    worker.start()
+    Thread.sleep(200L)
+    worker.interrupt()
+    worker.join(3_000L)
+
+    assertFalse("Interrupted runner must finish after stopping its child.", worker.isAlive)
+    assertTrue(failure.get() is IOException)
+    assertTrue("Caller interrupt status must be restored.", interruptPreserved.get())
   }
 
   @Test
