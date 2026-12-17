@@ -168,18 +168,37 @@ object TarGz {
           }
         }
         '2' -> {
+          // Consume the complete declared body before changing the destination. A malformed
+          // symlink entry must not delete or replace an existing file before truncation is found.
+          skipFully(tar, padded(size), shouldContinue)
           if (!prepareParent(root, target, fs) ||
-            !isSafeSymlinkTarget(root, target, linkName) ||
-            !removeExistingTarget(root, target, fs)
+            !isSafeSymlinkTarget(root, target, linkName)
           ) {
             skipped++
           } else {
-            fs.symlink(linkName, target)
-            links++
+            val temporary = File.createTempFile(".sa4c-symlink-", ".partial", target.parentFile)
+            var published = false
+            try {
+              if (!temporary.delete()) throw IOException("Unable to prepare temporary symlink path.")
+              fs.symlink(linkName, temporary)
+              if (!shouldContinue()) throw IOException("Cancelled.")
+              if (!removeExistingTarget(root, target, fs)) {
+                skipped++
+              } else {
+                if (!temporary.renameTo(target)) {
+                  throw IOException("Unable to publish extracted symlink entry.")
+                }
+                published = true
+                links++
+              }
+            } finally {
+              if (!published) temporary.delete()
+            }
           }
-          skipFully(tar, padded(size), shouldContinue)
         }
         '1' -> {
+          // A hard-link header may declare a non-standard body; consume it before publishing.
+          skipFully(tar, padded(size), shouldContinue)
           val src = File(root, stripPath(linkName, stripComponents))
           if (!InstallSafety.isSafeArchiveEntry(linkName) ||
             !prepareParent(root, target, fs) ||
@@ -217,7 +236,6 @@ object TarGz {
               if (!published) temporary.delete()
             }
           }
-          skipFully(tar, padded(size), shouldContinue)
         }
         '0',
         '\u0000',
