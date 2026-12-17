@@ -480,6 +480,39 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `cancels while reading a partial tar header`() {
+    val rawArchive = ByteArrayOutputStream().apply {
+      write(header("partial-header.txt", '0', 4))
+      write("data".toByteArray())
+      write(ByteArray(508))
+      write(ByteArray(1024))
+    }.toByteArray()
+    val slowInput = object : java.io.ByteArrayInputStream(rawArchive) {
+      override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        super.read(buffer, offset, minOf(length, 1))
+    }
+    val out = Files.createTempDirectory("tar-cancel-header").toFile()
+    var checks = 0
+
+    val result = runCatching {
+      TarGz.extract(
+        slowInput,
+        out,
+        fs,
+        decompress = { it },
+        shouldContinue = {
+          checks++
+          checks < 3
+        }
+      )
+    }
+
+    assertTrue("cancellation during a partial header read must fail extraction", result.isFailure)
+    assertFalse("partial header must not publish an entry", File(out, "partial-header.txt").exists())
+    assertTrue("partial header cancellation must not leave files", out.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
   fun `reports cancellation before extraction instead of returning success`() {
     val archive = tarGz { file("before.txt", "content") }
     val out = Files.createTempDirectory("tar-cancel-before").toFile()

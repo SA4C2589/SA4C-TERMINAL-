@@ -62,7 +62,7 @@ object TarGz {
 
     while (true) {
       if (!shouldContinue()) throw IOException("Cancelled.")
-      if (!readBlock(tar, header)) break
+      if (!readBlock(tar, header, shouldContinue)) break
       if (header.all { it == 0.toByte() }) break // end-of-archive marker
       if (!InstallSafety.isValidTarHeaderChecksum(header)) {
         throw IOException("Invalid tar header checksum.")
@@ -317,9 +317,10 @@ object TarGz {
     }
   }
 
-  private fun readBlock(input: InputStream, buf: ByteArray): Boolean {
+  private fun readBlock(input: InputStream, buf: ByteArray, shouldContinue: () -> Boolean): Boolean {
     var off = 0
     while (off < buf.size) {
+      if (!shouldContinue()) throw IOException("Cancelled.")
       val n = input.read(buf, off, buf.size - off)
       if (n < 0) return if (off == 0) false else throw EOFException("Truncated tar header")
       off += n
