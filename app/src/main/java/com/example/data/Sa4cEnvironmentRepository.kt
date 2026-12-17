@@ -344,9 +344,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
       val dest = SafImportPathPolicy.destination(sharedDir, entry.name)
       val input = context.contentResolver.openInputStream(docUri)
         ?: throw IOException("Unable to open the selected SAF document for import.")
-      input.use {
-        dest.outputStream().use { output -> it.copyTo(output) }
-      }
+      input.use { SafImportFileWriter.copy(it, dest) }
       "~/shared/${dest.name}"
     }
 
