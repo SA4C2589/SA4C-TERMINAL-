@@ -305,6 +305,31 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `cancels during a hard-link copy and preserves the previous destination`() {
+    val payload = "x".repeat(128 * 1024)
+    val archive = tarGz {
+      file("top/source.txt", payload)
+      write(header("top/copy.txt", '1', 0, "top/source.txt"))
+    }
+    val out = Files.createTempDirectory("tar-hardlink-cancel").toFile()
+    val previous = File(out, "copy.txt")
+    previous.writeText("previous complete content")
+    var checks = 0
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), out, fs, stripComponents = 1, shouldContinue = {
+        checks++
+        checks < 6
+      })
+    }
+
+    assertTrue("cancellation during hard-link copying must fail extraction", result.isFailure)
+    assertEquals(payload, File(out, "source.txt").readText())
+    assertEquals("previous complete content", previous.readText())
+    assertEquals("temporary hard-link output must be cleaned up", setOf("source.txt", "copy.txt"), out.listFiles().orEmpty().map { it.name }.toSet())
+  }
+
+  @Test
   fun `skips hard links whose targets traverse outside the extraction root`() {
     val data = tarGz {
       file("top/safe.txt", "safe")
