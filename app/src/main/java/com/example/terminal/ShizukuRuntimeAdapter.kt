@@ -141,6 +141,11 @@ internal class ShizukuRuntimeAdapter(
 
       val supported = !Shizuku.isPreV11()
       if (!supported) {
+        permissionRequestPending = retainShizukuPermissionRequestPending(
+          requestPending = permissionRequestPending,
+          supported = false,
+          permissionGranted = false,
+        )
         publish(
           ShizukuRuntimeSnapshot(
             state = ShizukuConnectionStatePolicy.resolve(
@@ -157,6 +162,11 @@ internal class ShizukuRuntimeAdapter(
 
       val permissionGranted =
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+      permissionRequestPending = retainShizukuPermissionRequestPending(
+        requestPending = permissionRequestPending,
+        supported = true,
+        permissionGranted = permissionGranted,
+      )
       val shouldShowRationale =
         !permissionGranted && Shizuku.shouldShowRequestPermissionRationale()
       val identity = if (permissionGranted) {
@@ -232,6 +242,13 @@ internal fun notifyShizukuSnapshotObserver(
 }
 
 
+
+/** Keeps a pending Shizuku request only while authorization is still unresolved. */
+internal fun retainShizukuPermissionRequestPending(
+  requestPending: Boolean,
+  supported: Boolean,
+  permissionGranted: Boolean,
+): Boolean = requestPending && supported && !permissionGranted
 
 /** Clears transient permission-request state when Shizuku Binder is unavailable. */
 internal fun snapshotAfterShizukuServiceUnavailable(
