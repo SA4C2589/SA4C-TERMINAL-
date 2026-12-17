@@ -18,6 +18,14 @@ sh "$BACKUP_SCRIPT" debian "$TMP/debian.tar.gz"
 gzip -t "$TMP/debian.tar.gz"
 tar -tzf "$TMP/debian.tar.gz" | grep -qx './.sa4c-installed'
 
+# A symlinked destination parent must not bypass the rootfs exclusion.
+ln -s "$ROOT" "$TMP/rootfs-alias"
+if sh "$BACKUP_SCRIPT" debian "$TMP/rootfs-alias/should-not-exist.tar.gz" >/dev/null 2>&1; then
+  echo "FAIL: symlinked rootfs destination was accepted" >&2
+  exit 1
+fi
+[ ! -e "$ROOT/should-not-exist.tar.gz" ]
+
 # Restore must replace the environment while preserving the previous rootfs.
 printf 'modified-config\n' > "$ROOT/etc/sa4c.conf"
 sh "$RESTORE_SCRIPT" debian "$TMP/debian.tar.gz"
