@@ -176,6 +176,29 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects empty and unterminated tar streams`() {
+    val emptyOut = Files.createTempDirectory("tar-empty-stream").toFile()
+    val emptyResult = runCatching {
+      TarGz.extract(ByteArray(0).inputStream(), emptyOut, fs, decompress = { it })
+    }
+    assertTrue("an empty stream is not a valid tar archive", emptyResult.isFailure)
+
+    val unterminatedArchive = ByteArrayOutputStream().apply {
+      write(header("payload.txt", '0', 4))
+      write("data".toByteArray())
+      write(ByteArray(508))
+    }.toByteArray()
+    val unterminatedOut = Files.createTempDirectory("tar-missing-end-marker").toFile()
+    val unterminatedResult = runCatching {
+      TarGz.extract(unterminatedArchive.inputStream(), unterminatedOut, fs, decompress = { it })
+    }
+
+    assertTrue("a tar stream without its end marker must be rejected", unterminatedResult.isFailure)
+    assertEquals("a complete entry may already be staged and published before missing terminator is found",
+      "data", File(unterminatedOut, "payload.txt").readText())
+  }
+
+  @Test
   fun `rejects gzip archives with a corrupt trailer after the tar end marker`() {
     val validArchive = tarGz {
       file("verified.txt", "complete")
