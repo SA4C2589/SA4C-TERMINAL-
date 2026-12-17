@@ -38,11 +38,8 @@ class LinuxEnvironmentBackup(
         timeoutMillis = LinuxBackupProcessPolicy.TIMEOUT_MILLIS,
         maxOutputBytes = LinuxBackupProcessPolicy.MAX_OUTPUT_BYTES,
       )
-      if (result.timedOut) {
-        throw IOException(LinuxBackupProcessPolicy.timeoutMessage())
-      }
-      if (result.exitCode != 0 || !archive.isFile || archive.length() == 0L) {
-        throw IOException(LinuxBackupProcessPolicy.failureMessage(result))
+      if (result.timedOut || result.exitCode != 0 || !archive.isFile || archive.length() == 0L) {
+        throw IOException(LinuxBackupProcessPolicy.errorMessage(result))
       }
 
       val target = context.contentResolver.openOutputStream(destination, "w")
@@ -206,6 +203,9 @@ internal object LinuxBackupProcessPolicy {
   const val MAX_OUTPUT_BYTES = 64 * 1024
 
   fun timeoutMessage(): String = "Backup creation timed out after 30 minutes."
+
+  fun errorMessage(result: OneShotShellProcessRunner.Result): String =
+    if (result.timedOut) timeoutMessage() else failureMessage(result)
 
   fun failureMessage(result: OneShotShellProcessRunner.Result): String {
     return result.output.lineSequence().lastOrNull { it.isNotBlank() }
