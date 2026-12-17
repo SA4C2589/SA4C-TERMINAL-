@@ -386,6 +386,38 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `cancels while reading GNU long-link and global PAX metadata`() {
+    val longLink = "target/" + "x".repeat(200)
+    val cases = listOf(
+      "gnu-long-link" to tarGz {
+        val metadata = (longLink + "\u0000").toByteArray()
+        write(header("././@LongLink", 'K', metadata.size))
+        write(metadata)
+        write(ByteArray((512 - metadata.size % 512) % 512))
+        write(header("link", '2', 0, longLink))
+      },
+      "global-pax" to tarGz {
+        val metadata = paxRecord("comment", "x".repeat(200))
+        pax(metadata, type = 'g')
+        file("after.txt", "content")
+      }
+    )
+
+    for ((label, archive) in cases) {
+      val out = Files.createTempDirectory("tar-cancel-$label").toFile()
+      var checks = 0
+      val result = runCatching {
+        TarGz.extract(archive.inputStream(), out, fs, shouldContinue = {
+          checks++
+          checks < 2
+        })
+      }
+      assertTrue("$label metadata cancellation must fail extraction", result.isFailure)
+      assertTrue("$label metadata cancellation must not publish entries", out.listFiles().orEmpty().isEmpty())
+    }
+  }
+
+  @Test
   fun `reports cancellation before extraction instead of returning success`() {
     val archive = tarGz { file("before.txt", "content") }
     val out = Files.createTempDirectory("tar-cancel-before").toFile()

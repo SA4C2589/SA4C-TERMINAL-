@@ -84,7 +84,7 @@ object TarGz {
           continue
         }
         'K' -> {
-          longLink = readString(tar, size)
+          longLink = readString(tar, size, shouldContinue = shouldContinue)
           continue
         }
         'x' -> {
@@ -101,7 +101,7 @@ object TarGz {
           continue
         }
         'g' -> {
-          val updates = parsePax(readString(tar, size, trim = false))
+          val updates = parsePax(readString(tar, size, trim = false, shouldContinue = shouldContinue))
           for ((key, value) in updates) {
             if (value.isEmpty()) {
               globalPax.remove(key)
