@@ -177,14 +177,14 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - User explicitly deferred physical SAF provider and Android/PRoot validation; keep D11-T12 in the deferred section until the user reports device testing results.
 
 | D11-T115 | Reject PAX record-end arithmetic overflow when adding the current metadata offset to an untrusted record length; add a regression test proving malformed metadata is rejected instead of wrapping into an invalid array index. | `b2c165a426b2814b67408cc78dbf16527c5fbf45`, `9a0364de44749e355e0868408d48f301cb50dcfa` | Complete. Replaced unchecked PAX record-end addition with `Math.addExact` and convert overflow to `IOException`. Added a regression archive containing a valid first PAX record followed by a `Long.MAX_VALUE` record length at a non-zero offset. GitHub Actions run #203 (`50014217051`), rerun attempt 2, succeeded: Android source compilation and the full JVM/Robolectric unit-test job passed. No APK build; physical Android archive extraction remains unverified. |
-| D11-T116 | Reject malformed UTF-8 in TAR metadata instead of silently replacing invalid byte sequences; add a regression archive proving malformed PAX metadata is rejected before any following entry is published. | `b17fc557faca99ce7f94796aaaeeda28b451c510`, `40365896d0ff4597ce787abd639af3738a5d12ad` | In Progress. `readString` now uses a strict UTF-8 decoder and converts malformed/unmappable input into `IOException`; added a malformed UTF-8 PAX regression archive. Android source compilation and JVM/Robolectric validation pending. No APK build. |
+| D11-T116 | Reject malformed UTF-8 in TAR metadata instead of silently replacing invalid byte sequences; add a regression archive proving malformed PAX metadata is rejected before any following entry is published. | `b17fc557faca99ce7f94796aaaeeda28b451c510`, `40365896d0ff4597ce787abd639af3738a5d12ad`, `1fa003c84933c4f88bfe9e97505fad4f4b713b61` | Complete. `readString` uses a strict UTF-8 decoder and converts malformed/unmappable input into `IOException`; malformed UTF-8 PAX regression added. GitHub Actions run #207 (`50016028270`), attempt 2, succeeded: Android source compilation and the full JVM/Robolectric test job passed. Initial attempt's unrelated Maven network failures were cleared by rerunning the failed job. No APK build; physical Android archive extraction remains unverified. |
 | D11-T114 | Ensure TAR extraction read loops make forward progress when an InputStream temporarily returns zero from a non-empty bulk read; add a regression test proving extraction completes correctly. | `1223435c6c7f8468b1daeecf6a0e38ab3dc0233a`, `c682f1963f6e106639917c92fcdfdc464e6fbdcb` | Complete. Added `readProgress` handling for TAR header, metadata, payload and padding loops, plus a zero-read-normalizing wrapper before buffering/decompression so temporary zero-length bulk reads cannot be mistaken for EOF. Added an intermittent-zero-read regression test. CI run #202 (`50013515781`) passed Android source compilation and all 215 JVM/Robolectric tests. No APK build; physical Android archive extraction remains unverified. |
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 115
+- Completed task rows credited toward the milestone: 116
 - Target: 120
-- Remaining completed tasks: 5
+- Remaining completed tasks: 4
 - Historical task audit: pending
 - In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
