@@ -20,8 +20,7 @@ class LinuxBackupProcessPolicyTest {
     )
     assertEquals(
       LinuxBackupProcessPolicy.timeoutMessage(),
-      if (result.timedOut) LinuxBackupProcessPolicy.timeoutMessage()
-      else LinuxBackupProcessPolicy.failureMessage(result),
+      LinuxBackupProcessPolicy.errorMessage(result),
     )
   }
 
