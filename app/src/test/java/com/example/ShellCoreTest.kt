@@ -294,6 +294,22 @@ class ShellCoreTest {
     }
     assertTrue("PAX records with inconsistent lengths must be rejected", malformedLengthResult.isFailure)
 
+    val overflowingRecordArchive = tarGz {
+      pax(paxRecord("comment", "ok") + "9223372036854775807 key=x\\n")
+      write(header("top/after-overflow.txt", '0', 0))
+    }
+    val overflowingRecordResult = runCatching {
+      TarGz.extract(
+        overflowingRecordArchive.inputStream(),
+        Files.createTempDirectory("tar-pax-record-overflow").toFile(),
+        fs
+      )
+    }
+    assertTrue(
+      "PAX record-end addition that overflows Long must be rejected",
+      overflowingRecordResult.isFailure
+    )
+
     for (invalidSize in listOf("-1", "+1", "9223372036854775808")) {
       val invalidSizeArchive = tarGz {
         pax(paxRecord("size", invalidSize))
