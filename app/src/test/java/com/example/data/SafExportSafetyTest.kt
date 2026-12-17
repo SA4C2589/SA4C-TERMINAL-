@@ -117,6 +117,32 @@ class SafExportSafetyTest {
   }
 
   @Test
+  fun sameLengthSourceMutationIsDetectedEvenWhenTimestampIsRestored() {
+    val root = Files.createTempDirectory("sa4c-saf-export-same-length").toFile()
+    try {
+      val source = File(root, "source.txt").apply { writeText("original") }
+      val originalModified = source.lastModified()
+      val destination = File(root, "destination.txt")
+      var deleted = false
+      val ok = SafExportFileWriter.copy(
+        source,
+        {
+          source.writeText("tampered")
+          source.setLastModified(originalModified)
+          destination.outputStream()
+        },
+        {
+          deleted = true
+          destination.delete()
+        },
+      )
+      assertFalse(ok)
+      assertTrue(deleted)
+      assertFalse(destination.exists())
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test
   fun sourceReadFailureDeletesIncompleteDocument() {
     val root = Files.createTempDirectory("sa4c-saf-export-failure").toFile()
     try {
