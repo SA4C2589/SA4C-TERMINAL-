@@ -176,6 +176,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Android JVM CI run `49546080111` passed after adding symlink-boundary checks for the installed marker and restore staging path. Two additional recovery-copy collision and rollback symlink regression tests were pushed in `a9820a5f0d8dc7b64d9085320e4682975e2cd321`; their CI run `49583513845` is pending. The source refuses a rootfs whose canonical location differs from its expected app-managed path, and refuses redirected backup/staging children.
 - User explicitly deferred physical SAF provider and Android/PRoot validation; keep D11-T12 in the deferred section until the user reports device testing results.
 
+| D11-T115 | Reject PAX record-end arithmetic overflow when adding the current metadata offset to an untrusted record length; add a regression test proving malformed metadata is rejected instead of wrapping into an invalid array index. | `b2c165a426b2814b67408cc78dbf16527c5fbf45`, `9a0364de44749e355e0868408d48f301cb50dcfa` | In Progress. Replaced unchecked PAX record-end addition with `Math.addExact` and convert overflow to `IOException`. Added a regression archive containing a valid first PAX record followed by a `Long.MAX_VALUE` record length at a non-zero offset. Android compilation and JVM/Robolectric validation pending. No APK build. |
 | D11-T114 | Ensure TAR extraction read loops make forward progress when an InputStream temporarily returns zero from a non-empty bulk read; add a regression test proving extraction completes correctly. | `1223435c6c7f8468b1daeecf6a0e38ab3dc0233a`, `c682f1963f6e106639917c92fcdfdc464e6fbdcb` | Complete. Added `readProgress` handling for TAR header, metadata, payload and padding loops, plus a zero-read-normalizing wrapper before buffering/decompression so temporary zero-length bulk reads cannot be mistaken for EOF. Added an intermittent-zero-read regression test. CI run #202 (`50013515781`) passed Android source compilation and all 215 JVM/Robolectric tests. No APK build; physical Android archive extraction remains unverified. |
 
 ## Progress
@@ -184,6 +185,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 6
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
