@@ -101,6 +101,10 @@ internal object OneShotShellProcessRunner {
       throw IOException("Interrupted while waiting for one-shot shell command.", interrupted)
     } finally {
       writer.joinQuietly(500L)
+      if (writer.isAlive) {
+        runCatching { process.outputStream.close() }
+        writer.interrupt()
+      }
       reader.joinQuietly(1_000L)
       if (reader.isAlive) {
         synchronized(outputLock) {
