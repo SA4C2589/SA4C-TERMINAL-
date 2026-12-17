@@ -200,6 +200,41 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects malformed UTF-8 in tar header path and link fields`() {
+    fun malformedHeader(fieldOffset: Int, type: Char): ByteArray {
+      val h = header(if (fieldOffset == 0) "name.txt" else "link", type, 0, "target")
+      h[fieldOffset] = 0xC3.toByte()
+      h[fieldOffset + 1] = 0x28
+      for (i in 148 until 156) h[i] = ' '.code.toByte()
+      val checksum = h.sumOf { it.toInt() and 0xFF }
+      "%06o\\u0000 ".format(checksum).toByteArray().copyInto(h, 148)
+      return h
+    }
+
+    val malformedNameArchive = tarGz {
+      write(malformedHeader(0, '0'))
+      file("after-name.txt", "must-not-appear")
+    }
+    val nameOut = Files.createTempDirectory("tar-header-invalid-name").toFile()
+    val nameResult = runCatching {
+      TarGz.extract(malformedNameArchive.inputStream(), nameOut, fs)
+    }
+    assertTrue("malformed UTF-8 in the header path must reject the archive", nameResult.isFailure)
+    assertTrue("invalid header path must not publish later entries", nameOut.listFiles().orEmpty().isEmpty())
+
+    val malformedLinkArchive = tarGz {
+      write(malformedHeader(157, '2'))
+      file("after-link.txt", "must-not-appear")
+    }
+    val linkOut = Files.createTempDirectory("tar-header-invalid-link").toFile()
+    val linkResult = runCatching {
+      TarGz.extract(malformedLinkArchive.inputStream(), linkOut, fs)
+    }
+    assertTrue("malformed UTF-8 in the header link target must reject the archive", linkResult.isFailure)
+    assertTrue("invalid link target must not publish later entries", linkOut.listFiles().orEmpty().isEmpty())
+  }
+
+  @Test
   fun `rejects negative strip-components before creating the destination`() {
     val parent = Files.createTempDirectory("tar-negative-strip").toFile()
     val out = File(parent, "not-created")
