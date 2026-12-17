@@ -28,6 +28,7 @@ import com.example.terminal.Ssh2Client
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.Locale
@@ -340,11 +341,13 @@ class Sa4cEnvironmentRepository(private val context: Context) {
     withContext(Dispatchers.IO) {
       val treeUri = Uri.parse(treeUriStr)
       val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.documentId)
-      val dest = File(sharedDir, entry.name)
-      context.contentResolver.openInputStream(docUri)?.use { input ->
-        dest.outputStream().use { output -> input.copyTo(output) }
+      val dest = SafImportPathPolicy.destination(sharedDir, entry.name)
+      val input = context.contentResolver.openInputStream(docUri)
+        ?: throw IOException("Unable to open the selected SAF document for import.")
+      input.use {
+        dest.outputStream().use { output -> it.copyTo(output) }
       }
-      "~/shared/${entry.name}"
+      "~/shared/${dest.name}"
     }
 
   suspend fun exportWorkspaceFileToSaf(treeUriStr: String, relativePath: String): Boolean =
