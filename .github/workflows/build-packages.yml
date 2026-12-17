@@ -52,6 +52,11 @@ jobs:
           OPTIONAL=" ed debianutils dos2unix inetutils lsof nano net-tools patch unzip termux-services tsu "
           sed -i "s#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || return \$?#build_package \"\$TERMUX_ARCH\" \"\$package_name\" || { case \"$OPTIONAL\" in *\" \$package_name \"*) echo \"::warning::skipped optional package \$package_name\" ;; *) return 1 ;; esac; }#" scripts/build-bootstraps.sh
           grep -q "skipped optional package" scripts/build-bootstraps.sh
+          # This upstream cleanup references an unset per-arch path in this revision; with
+          # an empty variable, the wildcard expands to /* and attempts to delete the container root.
+          # -f is already forwarded to every build-package.sh invocation, so remove only this unsafe cleanup.
+          sed -i '\|rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH"/\*|d' scripts/build-bootstraps.sh
+          ! grep -qF 'rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH"/*' scripts/build-bootstraps.sh
           # The container's AppArmor profile only lets it write under output/, so the finished
           # bootstrap zip must go there (moving it to the repository root is "Permission denied").
           sed -i 's|"$TERMUX_PACKAGES_DIRECTORY/"$|"$TERMUX_PACKAGES_DIRECTORY/output/"|' scripts/build-bootstraps.sh
