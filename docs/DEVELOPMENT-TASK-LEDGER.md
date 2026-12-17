@@ -124,7 +124,7 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 | D11-T85 | Harden SAF export: require the selected source file to resolve canonically inside the app-managed home directory, reject traversal and symlink escapes, and delete a newly created provider document when output opening or copying fails; add six JVM regression tests. | `20f84164aabb3e6c6a403195a23a113377906c3e`, `770efe9a7c3cd3c4676d3fb3af1ff0cf3ef0e205`, `a27f6171eeb526ebea92ce826e4e9d883d3b6b61` | Complete. Android source compilation and all JVM unit tests passed in CI run `49958680160` (#151). Physical SAF provider behavior remains unverified. |
 | D11-T86 | Detect SAF export source mutation during copying: snapshot initial file length/modified time, count streamed bytes, reject growth/truncation or metadata changes, and delete the incomplete provider document; add JVM regression tests for source growth and truncation. | `c29489b00fc49f0672e6ff56af6ef44594883224`, `db96fe00a954c16dc4b1ac6dfb81d0c0e6ce68db` | Complete. Android source compilation and all JVM unit tests passed in CI run `49959112447` (#153). Earlier run #152 was cancelled before tests; final run passed. |
 | D11-T87 | Strengthen SAF export consistency checks with a SHA-256 snapshot: compare the digest of bytes copied against the pre-copy source digest, catching same-length edits even when file timestamps are restored; add a JVM regression test for that case. | `7619ee577387d88e6240b88748ba40f855b5f132`, `440cc2f097cb9784ad9647dc16dc1550b4aaa2bd` | Complete. Android source compilation and all JVM unit tests passed in CI run `49960481208` (#155). Physical SAF provider behavior remains unverified. |
-| D11-T88 | Add failure-injection JVM regression tests proving SAF export deletes an incomplete provider document when the provider output stream fails during write or close, and confirms stream closure is attempted. | `400740adb03d7b9ad28d081027ee59faf0369b06` | In progress; tests committed. Android Gradle/JVM CI pending. |
+| D11-T88 | Add failure-injection JVM regression tests proving SAF export deletes an incomplete provider document when the provider output stream fails during write or close, and confirms stream closure is attempted. | `400740adb03d7b9ad28d081027ee59faf0369b06` | Complete; tests committed. Android source compilation and all JVM unit tests passed in CI run `49960949291` (#156). |
 | D11-T75 | Audit process termination and output-stream lifecycle across the remaining process bridges; make bounded timeout cleanup consistent and add regression coverage for any confirmed gap. | `decbd0feacacfc123e7e3bbe8a3f953d9f776215`, `001c3aa2326ea5afca14503ce4f6907639c0c98b`, `17d19fe9146581a2a7a984f66ddc8b86f1059955` | Complete. RootBridge root-command execution now uses the bounded one-shot process runner, drains merged output concurrently, caps output at 1 MiB, and applies a 12-second timeout. Corrected the process exit-status reference in the follow-up commit. Android source compilation and all JVM tests passed in CI run `49952039353` (#121). Physical rooted-device process behavior remains unverified. |
 | D11-T38 | Make the Shell terminal viewport reclaim vertical space while the software keyboard is visible by hiding the Linux environment installer banner during IME display. | `9f9e7dbdf6df339adddf30d503f39cd1b865d659` | Complete. Included in the successful Android JVM CI run `49733401572`; source compilation and all unit tests passed on the branch containing this change. Physical keyboard/IME layout behavior remains unverified on-device. |
 | D11-T39 | Prevent the embedded TerminalView from requesting focus on every Compose recomposition; request focus only when a different PTY session is attached, avoiding focus theft from controls and repeated IME activation. | `63e37b74ed7b5861cf98888b0075c0bc3cbdafc3` | Complete. Android JVM CI run `49731122039` succeeded; source compilation and all unit tests passed. |
@@ -149,10 +149,10 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Progress
 
-- Completed task rows credited toward the milestone: 87
+- Completed task rows credited toward the milestone: 88
 - Target: 120
-- Remaining completed tasks: 33
+- Remaining completed tasks: 32
 - Historical task audit: pending
-- In-progress task rows not yet credited: 1
+- In-progress task rows not yet credited: 0
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
