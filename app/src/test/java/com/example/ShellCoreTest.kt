@@ -112,6 +112,24 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects a symbolic-link extraction destination without writing through it`() {
+    val parent = Files.createTempDirectory("tar-symlink-destination").toFile()
+    val realDestination = File(parent, "real")
+    assertTrue(realDestination.mkdir())
+    val linkedDestination = File(parent, "linked")
+    Files.createSymbolicLink(linkedDestination.toPath(), realDestination.toPath())
+    val archive = tarGz { file("file.txt", "must-not-appear") }
+
+    val result = runCatching {
+      TarGz.extract(archive.inputStream(), linkedDestination, fs)
+    }
+
+    assertTrue("symbolic-link destination must be rejected", result.isFailure)
+    assertTrue("real destination must remain empty", realDestination.listFiles().orEmpty().isEmpty())
+    assertTrue("destination symlink must remain intact", Files.isSymbolicLink(linkedDestination.toPath()))
+  }
+
+  @Test
   fun `rejects negative strip-components before creating the destination`() {
     val parent = Files.createTempDirectory("tar-negative-strip").toFile()
     val out = File(parent, "not-created")
