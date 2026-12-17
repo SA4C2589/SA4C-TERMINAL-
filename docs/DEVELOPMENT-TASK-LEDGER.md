@@ -139,6 +139,8 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 
 ## Task register — current work
 
+| D11-T102 | Extract regular tar files into a temporary sibling and publish only after the complete payload and padding are read; clean temporary output on failure and test truncated-body cleanup. | `830e00acb39075b540be1d63ec501334c3389f7f` | In Progress. Android JVM CI run #179 (`50000290191`) is queued for Android source compilation and the full JVM/Robolectric suite; do not credit until it succeeds. |
+
 | D11-T101 | Consume any payload declared by a tar directory entry before processing the next header, preserving stream alignment; add JVM regression coverage with a following regular file. | `f4ae73837d08869a35d51f958ba7e635d12c4cc5` | Complete. GitHub Actions run #178 (`49999766603`) succeeded: Android source compilation and full JVM/Robolectric unit tests passed. No APK build; physical Android archive extraction remains unverified. |
 
 ## Deferred for later device validation
@@ -164,6 +166,6 @@ Milestone: 120 distinct, substantive development tasks before the next APK build
 - Target: 120
 - Remaining completed tasks: 19
 - Historical task audit: pending
-- In-progress task rows not yet credited: 0
+- In-progress task rows not yet credited: 1
 - Deferred tasks awaiting user/device validation: 1
 - APK build: deferred until 120 verified tasks are complete
