@@ -1323,7 +1323,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
         else -> workingDir.trimStart('/')
       }
     val candidate = if (rel.isEmpty()) envHome else File(envHome, rel).canonicalFile
-    return if (candidate.canonicalPath.startsWith(envHome.canonicalPath) && candidate.exists()) {
+    return if (CanonicalPathPolicy.isWithin(envHome, candidate) && candidate.exists()) {
       candidate
     } else {
       envHome
@@ -1349,7 +1349,7 @@ class Sa4cEnvironmentRepository(private val context: Context) {
 
     return if (!nextFile.exists() || !nextFile.isDirectory) {
       CommandResult.Immediate(listOf("cd: no such directory: $target" to TerminalLineKind.ERROR))
-    } else if (!nextFile.canonicalPath.startsWith(envHome.canonicalPath)) {
+    } else if (!CanonicalPathPolicy.isWithin(envHome, nextFile)) {
       CommandResult.Immediate(
         listOf("cd: sandbox boundary reached (staying inside ${env.shortName} home)" to TerminalLineKind.WARNING),
         newWorkingDir = if (env.id.startsWith("win")) "C:\\Users\\${env.promptUser}" else "~",
