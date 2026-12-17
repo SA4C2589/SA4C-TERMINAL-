@@ -1,5 +1,6 @@
 package com.example.terminal
 
+import android.os.Build
 import com.example.data.OneShotShellProcessRunner
 import android.os.SystemClock
 import com.example.model.TerminalLineKind
