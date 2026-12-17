@@ -6,8 +6,31 @@ case "$d" in alpine|ubuntu|debian|kali) ;; *) echo "usage: sa4c-backup <alpine|u
 ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
 [ -f "$ROOT/.sa4c-installed" ] || { echo "$d is not installed" >&2; exit 1; }
 out="${2:-$HOME/$d-backup-$(date +%Y%m%d).tar.gz}"
-case "$out" in "$ROOT"/*) echo "Backup destination must be outside the Linux rootfs." >&2; exit 1 ;; esac
-tmp="${out}.partial.$$"
+# Resolve the destination parent physically so symlinked paths cannot place
+# the archive inside the rootfs while appearing to be outside it.
+case "$out" in
+  */*) out_parent=${out%/*}; out_name=${out##*/}; [ -n "$out_parent" ] || out_parent=/ ;;
+  *) out_parent=.; out_name=$out ;;
+esac
+[ -n "$out_name" ] && [ "$out_name" != "." ] && [ "$out_name" != ".." ] || {
+  echo "Invalid backup destination." >&2
+  exit 1
+}
+[ -d "$out_parent" ] || { echo "Backup destination directory does not exist." >&2; exit 1; }
+canonical_root="$(CDPATH= cd -P "$ROOT" && pwd -P)" || exit 1
+if [ -d "$out_parent/$out_name" ]; then
+  canonical_destination="$(CDPATH= cd -P "$out_parent/$out_name" && pwd -P)" || exit 1
+else
+  canonical_parent="$(CDPATH= cd -P "$out_parent" && pwd -P)" || exit 1
+  canonical_destination="$canonical_parent/$out_name"
+fi
+case "$canonical_destination" in
+  "$canonical_root"|"$canonical_root"/*)
+    echo "Backup destination must be outside the Linux rootfs." >&2
+    exit 1
+    ;;
+esac
+tmp="${out}.partial.$"
 fifo="${tmp}.fifo"
 [ ! -e "$tmp" ] || { echo "Temporary backup already exists: $tmp" >&2; exit 1; }
 [ ! -e "$fifo" ] || { echo "Temporary backup pipe already exists: $fifo" >&2; exit 1; }
