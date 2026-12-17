@@ -134,6 +134,56 @@ class ShellCoreTest {
   }
 
   @Test
+  fun `rejects overflowing base256 tar sizes and block padding overflow`() {
+    fun base256Header(name: String, value: ByteArray): ByteArray {
+      require(value.size == 12)
+      val h = header(name, '0', 0)
+      value.copyInto(h, 124)
+      for (i in 148 until 156) h[i] = ' '.code.toByte()
+      val sum = h.sumOf { it.toInt() and 0xFF }
+      "%06o\u0000 ".format(sum).toByteArray().copyInto(h, 148)
+      return h
+    }
+
+    val wrappedValue = ByteArray(12).apply {
+      this[0] = 0x80.toByte()
+      this[1] = 0x01
+      this[11] = 0x01
+    }
+    val overflowArchive = tarGz {
+      write(base256Header("overflow.txt", wrappedValue))
+      write(ByteArray(512))
+    }
+    val overflowResult = runCatching {
+      TarGz.extract(
+        overflowArchive.inputStream(),
+        Files.createTempDirectory("tar-numeric-overflow").toFile(),
+        fs,
+        maxEntryBytes = Long.MAX_VALUE,
+        maxExpandedBytes = Long.MAX_VALUE
+      )
+    }
+    assertTrue("base-256 values that overflow Long must be rejected", overflowResult.isFailure)
+
+    val maxValue = ByteArray(12).apply {
+      this[0] = 0x80.toByte()
+      for (i in 4 until 12) this[i] = 0xFF.toByte()
+      this[11] = 0x7F
+    }
+    val paddingArchive = tarGz { write(base256Header("padding.txt", maxValue)) }
+    val paddingResult = runCatching {
+      TarGz.extract(
+        paddingArchive.inputStream(),
+        Files.createTempDirectory("tar-padding-overflow").toFile(),
+        fs,
+        maxEntryBytes = Long.MAX_VALUE,
+        maxExpandedBytes = Long.MAX_VALUE
+      )
+    }
+    assertTrue("block-padding arithmetic overflow must be rejected", paddingResult.isFailure)
+  }
+
+  @Test
   fun `extracts a valid hard link from an earlier regular file`() {
     val data = tarGz {
       file("top/etc/source.txt", "trusted")

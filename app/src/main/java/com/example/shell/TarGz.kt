@@ -247,7 +247,14 @@ object TarGz {
     return true
   }
 
-  private fun padded(size: Long): Long = (size + BLOCK - 1) / BLOCK * BLOCK
+  private fun padded(size: Long): Long {
+    if (size < 0L) throw IOException("Tar entry size cannot be negative.")
+    return try {
+      Math.multiplyExact(Math.addExact(size, (BLOCK - 1).toLong()) / BLOCK, BLOCK.toLong())
+    } catch (_: ArithmeticException) {
+      throw IOException("Tar entry size overflows block padding.")
+    }
+  }
 
   private fun readBlock(input: InputStream, buf: ByteArray): Boolean {
     var off = 0
@@ -328,20 +335,38 @@ object TarGz {
   }
 
   private fun parseNumeric(b: ByteArray, off: Int, len: Int): Long {
-    if ((b[off].toInt() and 0x80) != 0) { // GNU base-256 encoding
-      var v = (b[off].toInt() and 0x7F).toLong()
-      for (i in 1 until len) v = (v shl 8) or (b[off + i].toLong() and 0xFF)
-      return v
-    }
-    var v = 0L
-    for (i in off until off + len) {
-      val c = b[i].toInt()
-      if (c == 0 || c == ' '.code) {
-        if (v == 0L && c == ' '.code) continue else break
+    val first = b[off].toInt() and 0xFF
+    if ((first and 0x80) != 0) { // GNU base-256 encoding
+      if ((first and 0x40) != 0) throw IOException("Negative tar numeric fields are not supported.")
+      var value = (first and 0x3F).toLong()
+      try {
+        for (i in 1 until len) {
+          value = Math.addExact(Math.multiplyExact(value, 256L), (b[off + i].toInt() and 0xFF).toLong())
+        }
+      } catch (_: ArithmeticException) {
+        throw IOException("Tar numeric field exceeds the supported integer range.")
       }
-      if (c < '0'.code || c > '7'.code) break
-      v = (v shl 3) + (c - '0'.code)
+      return value
     }
-    return v
-  }
-}
+
+    var value = 0L
+    var sawDigit = false
+    var ended = false
+    for (i in off until off + len) {
+      val c = b[i].toInt() and 0xFF
+      if (c == 0 || c == ' '.code) {
+        ended = true
+        continue
+      }
+      if (c < '0'.code || c > '7'.code || ended) {
+        throw IOException("Invalid octal tar numeric field.")
+      }
+      sawDigit = true
+      try {
+        value = Math.addExact(Math.multiplyExact(value, 8L), (c - '0'.code).toLong())
+      } catch (_: ArithmeticException) {
+        throw IOException("Tar numeric field exceeds the supported integer range.")
+      }
+    }
+    return if (sawDigit) value else 0L
+  }}
