@@ -331,10 +331,13 @@ class ShellCoreTest {
       GZIPOutputStream(output).use { it.write(rawTar) }
     }.toByteArray()
 
+    val out = Files.createTempDirectory("tar-truncated").toFile()
     val result = runCatching {
-      TarGz.extract(compressed.inputStream(), Files.createTempDirectory("tar-truncated").toFile(), fs)
+      TarGz.extract(compressed.inputStream(), out, fs)
     }
     assertTrue("truncated tar body must be rejected", result.isFailure)
+    assertFalse("truncated entry must not be published as a partial file", File(out, "partial.txt").exists())
+    assertTrue("temporary extraction files must be cleaned up", out.listFiles().orEmpty().isEmpty())
   }
 
   @Test

@@ -203,10 +203,20 @@ object TarGz {
             skipFully(tar, padded(size))
             skipped++
           } else {
-            FileOutputStream(target).use { out -> copyExact(tar, out, size) }
-            skipFully(tar, padded(size) - size)
-            fs.chmod(target, mode or 0x180) // owner rw at least
-            files++
+            val temporary = File.createTempFile(".sa4c-", ".partial", target.parentFile)
+            var published = false
+            try {
+              FileOutputStream(temporary).use { out -> copyExact(tar, out, size) }
+              skipFully(tar, padded(size) - size)
+              fs.chmod(temporary, mode or 0x180) // owner rw at least
+              if (!temporary.renameTo(target)) {
+                throw IOException("Unable to publish extracted archive entry.")
+              }
+              published = true
+              files++
+            } finally {
+              if (!published) temporary.delete()
+            }
           }
         }
         else -> {
