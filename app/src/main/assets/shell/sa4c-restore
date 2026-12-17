@@ -7,6 +7,7 @@ case "$d" in alpine|ubuntu|debian|kali) ;; *) echo "usage: sa4c-restore <alpine|
 [ ! -L "$f" ] || { echo "Backup file must not be a symbolic link." >&2; exit 2; }
 ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
 PARENT="$(dirname "$ROOT")"
+[ ! -L "$PARENT" ] || { echo "Linux data directory must not be a symbolic link: $PARENT" >&2; exit 1; }
 STAGE="${ROOT}.restore-staging"
 BACKUP="${ROOT}.pre-restore-backup"
 for path in "$ROOT" "$STAGE" "$BACKUP"; do
