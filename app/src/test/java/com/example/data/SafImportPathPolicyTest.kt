@@ -40,7 +40,7 @@ class SafImportPathPolicyTest {
     val root = Files.createTempDirectory("sa4c-saf-invalid-name").toFile()
     try {
       val shared = File(root, "shared").apply { mkdirs() }
-      listOf("nested\\\\file.txt", "bad\u0000name.txt", "   ").forEach { name ->
+      listOf("nested\\file.txt", "bad\u0000name.txt", "   ").forEach { name ->
         assertTrue("Must reject invalid name", runCatching {
           SafImportPathPolicy.destination(shared, name)
         }.isFailure)
